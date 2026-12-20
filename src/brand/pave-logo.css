@@ -1,0 +1,537 @@
+/* Copyright 2026 Matias Miranda Noriega (NullPtrError) */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+/**
+ * PAVE Kinetic Keystone Logo System
+ * - 8 semantic states: idle, loading, scanning, success, warning, error, maintenance, ai
+ * - GPU-composited transforms & opacity + crisp SVG stroke-dashoffset reveals
+ * - Physics-based linear() spring easing with cubic-bezier fallback
+ * - WCAG 2.2.2 pause control, WCAG 2.3.1 (<3Hz), WCAG 1.4.1 distinct glyphs per state,
+ *   prefers-reduced-motion support, and Forced Colors Mode system fallbacks.
+ */
+
+@property --pave-ring-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  /* Core PAVE Brand Palette (verified WCAG AA/AAA on obsidian & alabaster surfaces) */
+  --pave-obsidian: #070b14;
+  --pave-slate-deep: #0f172a;
+  --pave-slate-surface: #162036;
+  --pave-slate-elevated: #1e293b;
+  --pave-indigo: #6366f1;
+  --pave-indigo-bright: #818cf8;
+  --pave-cyan: #22d3ee;
+  --pave-teal: #2dd4bf;
+  --pave-emerald: #10b981;
+  --pave-amber: #f59e0b;
+  --pave-crimson: #ef4444;
+  --pave-violet: #a78bfa;
+  --pave-magenta: #e879f9;
+
+  /* Physics-based spring easing (Modern Web Guidance linear() with cubic-bezier fallback) */
+  --pave-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pave-ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --pave-ease-spring: linear(
+      0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
+      1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%,
+      1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%,
+      0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+    );
+  }
+}
+
+pave-logo {
+  --logo-size: 40px;
+  --pave-c1: var(--pave-indigo);
+  --pave-c2: var(--pave-cyan);
+  --pave-c3: var(--pave-teal);
+  --pave-glow: rgba(99, 102, 241, 0.36);
+  --pave-frame-stroke: rgba(148, 163, 184, 0.35);
+  --pave-frame-accent: var(--pave-cyan);
+  --pave-glyph-color: #ffffff;
+
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--logo-size);
+  block-size: var(--logo-size);
+  flex: none;
+  position: relative;
+  user-select: none;
+  contain: layout style;
+}
+
+pave-logo[size="sm"] { --logo-size: 26px; }
+pave-logo[size="md"] { --logo-size: 40px; }
+pave-logo[size="lg"] { --logo-size: 76px; }
+pave-logo[size="xl"] { --logo-size: 112px; }
+
+.pave-logo-svg {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  display: block;
+}
+
+/* Smooth state color & geometry transitions */
+.pave-logo-svg .pave-layer {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 0.55s var(--pave-ease-spring),
+    opacity 0.32s ease;
+}
+
+.pave-logo-svg .pave-slab-top,
+.pave-logo-svg .pave-slab-mid,
+.pave-logo-svg .pave-slab-bot {
+  transition:
+    transform 0.6s var(--pave-ease-spring),
+    fill 0.35s ease,
+    stroke 0.35s ease,
+    opacity 0.3s ease;
+}
+
+.pave-logo-svg .pave-frame-ring {
+  stroke: var(--pave-frame-stroke);
+  transition: stroke 0.35s ease, opacity 0.35s ease;
+}
+
+.pave-logo-svg .pave-orbit-arc {
+  stroke: var(--pave-frame-accent);
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  transition: opacity 0.3s ease, stroke 0.35s ease;
+}
+
+.pave-logo-svg .pave-corner-ticks {
+  stroke: var(--pave-frame-accent);
+  opacity: 0.55;
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  transition: transform 0.5s var(--pave-ease-spring), opacity 0.35s ease, stroke 0.35s ease;
+}
+
+.pave-logo-svg .pave-aura {
+  fill: var(--pave-glow);
+  opacity: 0.4;
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  transition: fill 0.4s ease, opacity 0.35s ease, transform 0.5s var(--pave-ease-spring);
+}
+
+.pave-logo-svg .pave-scan-beam {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+  transition: opacity 0.25s ease;
+}
+
+.pave-logo-svg .pave-core-dot {
+  fill: var(--pave-c2);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.45s var(--pave-ease-spring), fill 0.35s ease, opacity 0.3s ease;
+}
+
+.pave-logo-svg .pave-glyph {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.55);
+  transition: transform 0.5s var(--pave-ease-spring), opacity 0.28s ease;
+}
+
+/* =========================================================================
+   STATE 1: IDLE — Poised architectural prism with calm optical breath
+   ========================================================================= */
+pave-logo[state="idle"],
+pave-logo:not([state]) {
+  --pave-c1: #6366f1;
+  --pave-c2: #38bdf8;
+  --pave-c3: #2dd4bf;
+  --pave-glow: rgba(99, 102, 241, 0.3);
+  --pave-frame-accent: #38bdf8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="idle"] .pave-aura,
+  pave-logo:not([state]) .pave-aura {
+    animation: pave-breathe 4.4s ease-in-out infinite;
+  }
+  pave-logo[state="idle"] .pave-core-dot,
+  pave-logo:not([state]) .pave-core-dot {
+    animation: pave-core-pulse 4.4s ease-in-out infinite;
+  }
+}
+
+/* =========================================================================
+   STATE 2: LOADING — Orbital progress sweep + staggered slab assembly wave
+   ========================================================================= */
+pave-logo[state="loading"] {
+  --pave-c1: #6366f1;
+  --pave-c2: #22d3ee;
+  --pave-c3: #818cf8;
+  --pave-glow: rgba(34, 211, 238, 0.34);
+  --pave-frame-accent: #22d3ee;
+}
+
+pave-logo[state="loading"] .pave-orbit-arc {
+  opacity: 1;
+  stroke-dasharray: 46 130;
+  animation: pave-orbit-spin 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  pave-logo[state="loading"] .pave-orbit-arc {
+    animation-duration: 6s;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="loading"] .pave-slab-top {
+    animation: pave-slab-wave 1.6s ease-in-out infinite;
+  }
+  pave-logo[state="loading"] .pave-slab-mid {
+    animation: pave-slab-wave 1.6s ease-in-out 0.16s infinite;
+  }
+  pave-logo[state="loading"] .pave-slab-bot {
+    animation: pave-slab-wave 1.6s ease-in-out 0.32s infinite;
+  }
+}
+
+/* =========================================================================
+   STATE 3: SCANNING — Viewfinder locks in + optical laser inspects strata
+   ========================================================================= */
+pave-logo[state="scanning"] {
+  --pave-c1: #3b82f6;
+  --pave-c2: #22d3ee;
+  --pave-c3: #34d399;
+  --pave-glow: rgba(34, 211, 238, 0.42);
+  --pave-frame-accent: #22d3ee;
+}
+
+pave-logo[state="scanning"] .pave-corner-ticks {
+  opacity: 1;
+  transform: scale(0.92);
+}
+
+pave-logo[state="scanning"] .pave-orbit-arc {
+  opacity: 0.7;
+  stroke-dasharray: 22 22;
+  animation: pave-orbit-spin 3.2s linear infinite;
+}
+
+pave-logo[state="scanning"] .pave-scan-beam {
+  opacity: 1;
+  animation: pave-beam-sweep 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  pave-logo[state="scanning"] .pave-orbit-arc,
+  pave-logo[state="scanning"] .pave-scan-beam {
+    animation-duration: 6s;
+  }
+}
+
+/* =========================================================================
+   STATE 4: SUCCESS — Unified emerald lock-in + crisp geometric checkmark
+   ========================================================================= */
+pave-logo[state="success"] {
+  --pave-c1: #10b981;
+  --pave-c2: #34d399;
+  --pave-c3: #2dd4bf;
+  --pave-glow: rgba(16, 185, 129, 0.38);
+  --pave-frame-accent: #34d399;
+  --pave-frame-stroke: rgba(52, 211, 153, 0.55);
+}
+
+pave-logo[state="success"] .pave-core-dot {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+pave-logo[state="success"] .pave-glyph-success {
+  opacity: 1;
+  transform: scale(1);
+}
+
+pave-logo[state="success"] .pave-check-path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="success"] .pave-check-path {
+    animation: pave-draw-check 0.55s var(--pave-ease-snappy) both;
+  }
+  pave-logo[state="success"] .pave-aura {
+    animation: pave-success-bloom 0.85s var(--pave-ease-snappy) both;
+  }
+}
+
+/* =========================================================================
+   STATE 5: WARNING — Poised amber tilt on middle slab + caution emblem
+   ========================================================================= */
+pave-logo[state="warning"] {
+  --pave-c1: #f59e0b;
+  --pave-c2: #fbbf24;
+  --pave-c3: #f97316;
+  --pave-glow: rgba(245, 158, 11, 0.36);
+  --pave-frame-accent: #fbbf24;
+  --pave-frame-stroke: rgba(251, 191, 36, 0.55);
+}
+
+pave-logo[state="warning"] .pave-slab-mid {
+  transform: translate(1.8px, -0.8px) rotate(-3.5deg);
+}
+
+pave-logo[state="warning"] .pave-core-dot {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+pave-logo[state="warning"] .pave-glyph-warning {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="warning"] .pave-glyph-warning {
+    animation: pave-gentle-caution 2.6s ease-in-out infinite;
+  }
+}
+
+/* =========================================================================
+   STATE 6: ERROR — Diagonal shear fracture + damped recoil + crisp X badge
+   ========================================================================= */
+pave-logo[state="error"] {
+  --pave-c1: #ef4444;
+  --pave-c2: #fb7185;
+  --pave-c3: #dc2626;
+  --pave-glow: rgba(239, 68, 68, 0.42);
+  --pave-frame-accent: #f87171;
+  --pave-frame-stroke: rgba(248, 113, 113, 0.65);
+}
+
+pave-logo[state="error"] .pave-slab-top {
+  transform: translate(-2.2px, -1.6px) rotate(-3deg);
+}
+
+pave-logo[state="error"] .pave-slab-mid {
+  transform: translate(2.6px, 0px) rotate(2.5deg);
+}
+
+pave-logo[state="error"] .pave-slab-bot {
+  transform: translate(-1.8px, 1.8px) rotate(-2deg);
+}
+
+pave-logo[state="error"] .pave-corner-ticks {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+pave-logo[state="error"] .pave-core-dot {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+pave-logo[state="error"] .pave-glyph-error {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="error"] .pave-logo-svg {
+    animation: pave-error-recoil 0.5s var(--pave-ease-snappy) 1;
+  }
+}
+
+/* =========================================================================
+   STATE 7: MAINTENANCE — Exploded blueprint view + calibrated gear-tick
+   ========================================================================= */
+pave-logo[state="maintenance"] {
+  --pave-c1: #a78bfa;
+  --pave-c2: #38bdf8;
+  --pave-c3: #818cf8;
+  --pave-glow: rgba(167, 139, 250, 0.34);
+  --pave-frame-accent: #c4b5fd;
+  --pave-frame-stroke: rgba(196, 181, 253, 0.5);
+}
+
+pave-logo[state="maintenance"] .pave-slab-top {
+  transform: translateY(-2.4px);
+  opacity: 0.78;
+}
+
+pave-logo[state="maintenance"] .pave-slab-mid {
+  opacity: 0.45;
+  transform: scale(0.92);
+}
+
+pave-logo[state="maintenance"] .pave-slab-bot {
+  transform: translateY(2.4px);
+  opacity: 0.78;
+}
+
+pave-logo[state="maintenance"] .pave-orbit-arc {
+  opacity: 0.85;
+  stroke-dasharray: 8 10;
+}
+
+pave-logo[state="maintenance"] .pave-core-dot {
+  opacity: 0;
+}
+
+pave-logo[state="maintenance"] .pave-glyph-maintenance {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="maintenance"] .pave-glyph-maintenance {
+    animation: pave-gear-step 4.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  }
+  pave-logo[state="maintenance"] .pave-orbit-arc {
+    animation: pave-orbit-spin 12s linear infinite reverse;
+  }
+}
+
+/* =========================================================================
+   STATE 8: AI — Neural prism shimmer + 4-point optical spark core
+   ========================================================================= */
+pave-logo[state="ai"] {
+  --pave-c1: #22d3ee;
+  --pave-c2: #818cf8;
+  --pave-c3: #e879f9;
+  --pave-glow: rgba(232, 121, 249, 0.38);
+  --pave-frame-accent: #e879f9;
+  --pave-frame-stroke: rgba(129, 140, 248, 0.6);
+}
+
+pave-logo[state="ai"] .pave-core-dot {
+  opacity: 0;
+}
+
+pave-logo[state="ai"] .pave-glyph-ai {
+  opacity: 1;
+  transform: scale(1);
+}
+
+pave-logo[state="ai"] .pave-orbit-arc {
+  opacity: 0.9;
+  stroke-dasharray: 32 48 12 48;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  pave-logo[state="ai"] .pave-orbit-arc {
+    animation: pave-orbit-spin 3.8s linear infinite;
+  }
+  pave-logo[state="ai"] .pave-glyph-ai {
+    animation: pave-spark-float 2.8s ease-in-out infinite;
+  }
+  pave-logo[state="ai"] .pave-aura {
+    animation: pave-breathe 2.8s ease-in-out infinite;
+  }
+}
+
+/* =========================================================================
+   MODIFIERS: Paused (WCAG 2.2.2) & Monochrome & Forced Colors Mode
+   ========================================================================= */
+pave-logo[paused] * {
+  animation-play-state: paused !important;
+}
+
+pave-logo[monochrome] {
+  --pave-c1: currentColor;
+  --pave-c2: currentColor;
+  --pave-c3: currentColor;
+  --pave-glow: transparent;
+  --pave-frame-stroke: currentColor;
+  --pave-frame-accent: currentColor;
+}
+
+@media (forced-colors: active) {
+  pave-logo {
+    --pave-c1: CanvasText;
+    --pave-c2: Highlight;
+    --pave-c3: CanvasText;
+    --pave-glow: transparent;
+    --pave-frame-stroke: CanvasText;
+    --pave-frame-accent: Highlight;
+    --pave-glyph-color: Canvas;
+  }
+}
+
+/* =========================================================================
+   KEYFRAMES (Compositor-only transform, opacity & stroke-dashoffset, < 3Hz)
+   ========================================================================= */
+@keyframes pave-breathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.28; }
+  50% { transform: scale(1.06); opacity: 0.52; }
+}
+
+@keyframes pave-core-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.82; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+
+@keyframes pave-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pave-slab-wave {
+  0%, 100% { transform: translateY(0px); opacity: 1; }
+  45% { transform: translateY(-2.4px); opacity: 0.72; }
+}
+
+@keyframes pave-beam-sweep {
+  0%, 100% { transform: translateY(-15px); opacity: 0.45; }
+  50% { transform: translateY(15px); opacity: 1; }
+}
+
+@keyframes pave-draw-check {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes pave-success-bloom {
+  0% { transform: scale(0.75); opacity: 0.75; }
+  60% { transform: scale(1.18); opacity: 0.45; }
+  100% { transform: scale(1); opacity: 0.36; }
+}
+
+@keyframes pave-gentle-caution {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes pave-error-recoil {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-3px); }
+  45% { transform: translateX(2.5px); }
+  70% { transform: translateX(-1.2px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes pave-gear-step {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(90deg); }
+  50% { transform: rotate(180deg); }
+  75% { transform: rotate(270deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pave-spark-float {
+  0%, 100% { transform: scale(0.92) rotate(0deg); }
+  50% { transform: scale(1.1) rotate(18deg); }
+}
