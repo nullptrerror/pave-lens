@@ -1,0 +1,442 @@
+<!-- Copyright 2026 Matias Miranda Noriega (NullPtrError) -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PAVE Lens — PDF/UA &amp; WCAG Accessibility Viewer</title>
+  <link rel="icon" type="image/svg+xml" href="/brand/pave-mark.svg">
+  <link rel="stylesheet" href="./src/brand/pave-logo.css">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="top-bar">
+      <div class="brand">
+        <pave-logo id="brandLogo" state="loading" size="md"></pave-logo>
+        <div class="brand-copy">
+          <h1 class="brand-wordmark">PAVE <span class="brand-product">Lens</span> <span class="logo-badge" aria-hidden="true">WASM</span></h1>
+          <span class="subtitle">PDF/UA &amp; WCAG Accessibility Inspector</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <label class="btn btn-primary file-upload-btn" for="pdfFileInput">
+          <span>Open PDF</span>
+          <input type="file" id="pdfFileInput" accept="application/pdf" class="visually-hidden">
+        </label>
+        <button type="button" id="loadCleanSampleBtn" class="btn btn-secondary">Load Clean Sample</button>
+        <button type="button" id="loadIssueSampleBtn" class="btn btn-secondary">Load Issue Sample</button>
+        <button type="button" id="openAiTabBtn" class="btn btn-ghost btn-ai-accent">AI Layout</button>
+        <button type="button" id="openBrandModalBtn" class="btn btn-ghost">Brand &amp; States</button>
+      </div>
+
+      <div class="status-summary" id="statusSummary" role="status" aria-live="polite">
+        <span class="badge badge-idle">Loading engine…</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" aria-label="Accessibility report">
+        <div class="sidebar-tabs" role="tablist" aria-label="Report views">
+          <button
+            type="button"
+            class="tab-btn active"
+            id="tab-violations"
+            role="tab"
+            aria-selected="true"
+            aria-controls="violationsTab"
+            data-tab="violationsTab"
+          >
+            Findings (<span id="issueCountBadge">0</span>)
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            id="tab-ai-layout"
+            role="tab"
+            aria-selected="false"
+            aria-controls="aiLayoutTab"
+            data-tab="aiLayoutTab"
+          >
+            AI Layout (<span id="aiDetCountBadge">0</span>)
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            id="tab-raw-json"
+            role="tab"
+            aria-selected="false"
+            aria-controls="rawJsonTab"
+            data-tab="rawJsonTab"
+          >
+            Report JSON
+          </button>
+        </div>
+
+        <div class="tab-content active" id="violationsTab" role="tabpanel" aria-labelledby="tab-violations">
+          <section class="compliance-scorecard" id="complianceScorecard" aria-label="Document compliance scorecard" hidden>
+            <div class="progress-ring-wrapper">
+              <progress
+                id="complianceRing"
+                class="progress-ring"
+                value="0"
+                max="100"
+                aria-label="PDF/UA compliance pass rate"
+              ></progress>
+              <div class="progress-ring-content" id="complianceRingLabel" aria-hidden="true">0%</div>
+            </div>
+            <div class="scorecard-details">
+              <div class="scorecard-headline" id="scorecardHeadline">PDF/UA-1 Pass Rate</div>
+              <div class="scorecard-submeta" id="scorecardSubmeta">0 passed · 0 failed</div>
+              <div class="scorecard-profiles" id="scorecardProfiles"></div>
+              <div class="scorecard-exports" role="group" aria-label="Export accessibility report">
+                <button type="button" id="scorecardExportHtmlBtn" class="btn btn-secondary btn-xs" data-export-format="html">Export HTML</button>
+                <button type="button" id="scorecardExportCsvBtn" class="btn btn-secondary btn-xs" data-export-format="csv">Export CSV</button>
+              </div>
+            </div>
+          </section>
+          <div class="sidebar-filter">
+            <label for="filterInput" class="visually-hidden">Filter findings by rule ID or caption</label>
+            <input
+              type="search"
+              id="filterInput"
+              placeholder="Filter findings by ID or text…"
+              class="input-search"
+            >
+            <div class="status-filters">
+              <label class="status-filter status-failed" for="failedFilterToggle">
+                <input type="checkbox" id="failedFilterToggle" checked>
+                Failed <span id="failedFilterCount">0</span>
+              </label>
+              <label class="status-filter status-warning" for="warningFilterToggle">
+                <input type="checkbox" id="warningFilterToggle" checked>
+                Warnings <span id="warningFilterCount">0</span>
+              </label>
+            </div>
+          </div>
+          <div class="issue-list" id="issueList">
+            <div class="empty-state">
+              No PDF scanned yet. Open a PDF, drop one onto the window, or load a sample.
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-content" id="aiLayoutTab" role="tabpanel" aria-labelledby="tab-ai-layout" hidden>
+          <div class="ai-panel-controls">
+            <p class="ai-panel-intro">
+              Opt-in client-side layout detection via ONNX Runtime WebAssembly + PAVE page leaves. Zero uploads, zero bundled weights.
+            </p>
+            <div class="ai-action-row">
+              <label class="btn btn-primary btn-small file-upload-btn" for="aiModelFileInput">
+                <span>Load .onnx Model</span>
+                <input type="file" id="aiModelFileInput" accept=".onnx" class="visually-hidden">
+              </label>
+              <button type="button" id="aiRunPagesBtn" class="btn btn-secondary btn-small" disabled>Analyze PDF Pages</button>
+              <button type="button" id="aiExportJsonBtn" class="btn btn-secondary btn-small" disabled>Export AI JSON</button>
+            </div>
+            <div class="ai-model-status" id="aiModelStatus" role="status" aria-live="polite">
+              No ONNX model loaded. Choose a local PAVE-compatible <code>.onnx</code> model to enable layout assist.
+            </div>
+            <div class="ai-filter-row">
+              <label class="ai-switch-label" for="aiOverlayToggle">
+                <input type="checkbox" id="aiOverlayToggle" switch checked>
+                <span>Show AI overlay</span>
+              </label>
+              <label class="ai-threshold-label" for="aiThresholdSlider">
+                <span>Min confidence</span>
+                <input type="range" id="aiThresholdSlider" min="0.15" max="0.85" step="0.05" value="0.35">
+                <output id="aiThresholdValue" for="aiThresholdSlider">35%</output>
+              </label>
+            </div>
+            <div class="ai-class-filters" id="aiClassFilters" role="group" aria-label="Filter AI layout classes"></div>
+          </div>
+          <div class="ai-detection-list" id="aiDetectionList">
+            <div class="empty-state">
+              Load a clean-room <code>.onnx</code> model and scan a PDF to inspect detected headings, paragraphs, lists, tables, figures, captions, TOCs, and footnotes.
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-content" id="rawJsonTab" role="tabpanel" aria-labelledby="tab-raw-json" hidden>
+          <div class="json-actions">
+            <button type="button" id="copyJsonBtn" class="btn btn-secondary btn-small">Copy JSON</button>
+            <button type="button" id="downloadJsonBtn" class="btn btn-secondary btn-small">Download JSON</button>
+            <button type="button" id="exportHtmlBtn" class="btn btn-secondary btn-small" data-export-format="html">Export HTML</button>
+            <button type="button" id="exportCsvBtn" class="btn btn-secondary btn-small" data-export-format="csv">Export CSV</button>
+          </div>
+          <pre id="rawJsonViewer"><code>// Report JSON will appear here…</code></pre>
+        </div>
+      </aside>
+
+      <section class="viewer-section" aria-label="PDF document preview">
+        <div
+          class="viewer-toolbar"
+          id="viewerToolbar"
+          role="toolbar"
+          focusgroup="toolbar wrap"
+          aria-label="Document viewer controls"
+          aria-controls="viewerContainer"
+        >
+          <div class="zoom-controls" role="group" aria-label="Zoom controls">
+            <button type="button" id="zoomOutBtn" class="tool-btn" aria-label="Zoom out" title="Zoom out (-)">−</button>
+            <span id="zoomLevel" aria-live="polite">125%</span>
+            <button type="button" id="zoomInBtn" class="tool-btn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button type="button" id="zoomFitBtn" class="tool-btn" title="Reset zoom (0)">Reset Zoom</button>
+          </div>
+
+          <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+
+          <div class="bbox-source-controls">
+            <span class="toolbar-label" id="bboxScopeLabel">Show:</span>
+            <div class="btn-group" role="group" aria-labelledby="bboxScopeLabel">
+              <button type="button" class="tool-btn active" data-bbox-scope="all" aria-pressed="true">All boxes</button>
+              <button type="button" class="tool-btn" data-bbox-scope="issue" aria-pressed="false">Selected finding</button>
+              <button type="button" class="tool-btn" data-bbox-scope="single" aria-pressed="false">Single box</button>
+            </div>
+          </div>
+
+          <span class="toolbar-separator" role="separator" aria-orientation="vertical"></span>
+
+          <div class="bbox-legend" aria-label="Bounding box legend">
+            <span><i class="legend-swatch failed" aria-hidden="true"></i>Failed</span>
+            <span><i class="legend-swatch warning" aria-hidden="true"></i>Warning</span>
+          </div>
+
+          <div class="active-selection-info" id="activeSelectionInfo" aria-live="polite">
+            Click a finding or bounding box to inspect. <span class="hint">Shortcuts: <code>[</code>/<code>]</code> step, <code>/</code> filter.</span>
+          </div>
+        </div>
+
+        <nav class="page-health-strip" id="pageHealthStrip" aria-label="Page compliance map" hidden></nav>
+
+        <div class="viewer-container" id="viewerContainer">
+          <div class="pdf-canvas-wrapper" id="pdfCanvasWrapper">
+            <div class="empty-viewer-state" id="emptyHeroCard">
+              <div class="hero-logo-stage">
+                <pave-logo id="heroLogo" state="loading" size="xl"></pave-logo>
+              </div>
+              <h2 class="hero-title">Pave clear paths through every PDF.</h2>
+              <p class="hero-subtitle">
+                Drop a PDF anywhere or open a file to audit PDF/UA-1, Matterhorn Protocol, and WCAG 2.x contrast locally in WebAssembly — zero uploads.
+              </p>
+              <div class="hero-actions">
+                <label class="btn btn-primary" for="pdfFileInput">Open Local PDF</label>
+                <button type="button" class="btn btn-secondary" id="heroCleanSampleBtn">Try Clean Sample</button>
+                <button type="button" class="btn btn-secondary" id="heroIssueSampleBtn">Try Issue Sample</button>
+              </div>
+              <div class="hero-pillars" aria-label="Engine highlights">
+                <span>100% Client-Side WASM</span>
+                <span>WCAG 2.1/2.2 Contrast</span>
+                <span>ISO 14289-1 / PDF/UA-1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Native modal dialog for inspecting a selected finding -->
+  <dialog id="inspectModal" class="inspect-dialog" closedby="any" aria-labelledby="modalTitle">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span id="modalRuleBadge" class="badge badge-failed">Failed</span>
+          <h1 id="modalTitle">Element Inspector</h1>
+        </div>
+        <button type="button" id="modalCloseBtn" class="modal-close-btn" aria-label="Close inspector" autofocus>✕</button>
+      </div>
+
+      <div class="modal-meta-bar">
+        <div class="meta-item">
+          <span class="meta-label">Page:</span>
+          <span id="modalPageNum" class="meta-value">1</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Bounds:</span>
+          <span id="modalBounds" class="meta-value">[0, 0, 0, 0]</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Dimensions:</span>
+          <span id="modalSize" class="meta-value">0 × 0 pt</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Engine:</span>
+          <span id="modalEngine" class="meta-value">PAVE WebAssembly</span>
+        </div>
+      </div>
+
+      <div class="modal-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">View:</span>
+          <div class="mode-toggles">
+            <button type="button" class="mode-btn active" id="modeIsolatedBtn" data-mode="isolated">Isolated Object</button>
+            <button type="button" class="mode-btn" id="modePageBtn" data-mode="page">Page Context</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">Background:</span>
+          <div class="bg-color-toggles">
+            <button type="button" class="bg-toggle-btn active" data-bg="dark">Dark</button>
+            <button type="button" class="bg-toggle-btn" data-bg="white">White</button>
+            <button type="button" class="bg-toggle-btn" data-bg="checker">Grid</button>
+            <button type="button" class="bg-toggle-btn" data-bg="slate">Slate</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">Zoom:</span>
+          <div class="zoom-toggles">
+            <button type="button" class="zoom-btn zoom-step-btn" id="modalZoomOutBtn" aria-label="Zoom out inspector">−</button>
+            <button type="button" class="zoom-btn" data-zoom="0.25">0.25×</button>
+            <button type="button" class="zoom-btn" data-zoom="0.5">0.5×</button>
+            <button type="button" class="zoom-btn active" data-zoom="1">1×</button>
+            <button type="button" class="zoom-btn" data-zoom="2">2×</button>
+            <button type="button" class="zoom-btn" data-zoom="4">4×</button>
+            <button type="button" class="zoom-btn" data-zoom="8">8×</button>
+            <button type="button" class="zoom-btn" data-zoom="16">16×</button>
+            <button type="button" class="zoom-btn zoom-step-btn" id="modalZoomInBtn" aria-label="Zoom in inspector">+</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group toggle-switches">
+          <label class="toggle-checkbox-label" for="modalShowOverlay">
+            <input type="checkbox" id="modalShowOverlay" checked>
+            <span>Target Box</span>
+          </label>
+          <label class="toggle-checkbox-label" for="modalInvertColors">
+            <input type="checkbox" id="modalInvertColors">
+            <span>Invert</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-canvas-stage bg-dark" id="modalCanvasStage">
+        <div class="stage-loading-overlay" id="modalLoadingOverlay" hidden>Rendering element…</div>
+        <div id="modalIsolatedStage" class="modal-isolated-stage"></div>
+        <canvas id="inspectCanvas" class="inspect-canvas" hidden></canvas>
+      </div>
+
+      <div class="modal-footer">
+        <span id="modalCaption" class="modal-caption-text">Accessibility finding</span>
+        <form method="dialog">
+          <button type="submit" id="modalDismissBtn" class="btn btn-secondary btn-small">Close</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native modal dialog for interactive PAVE Brand & Kinetic Logo Showcase -->
+  <dialog id="brandModal" class="inspect-dialog brand-dialog" closedby="any" aria-labelledby="brandModalTitle">
+    <div class="modal-window">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="badge badge-brand">Identity System</span>
+          <h1 id="brandModalTitle">PAVE Kinetic Keystone — Brand &amp; Logo States</h1>
+        </div>
+        <button type="button" id="brandModalCloseBtn" class="modal-close-btn" aria-label="Close brand showcase" autofocus>✕</button>
+      </div>
+
+      <div class="brand-showcase-body">
+        <div class="brand-stage surface-dark" id="brandShowcaseStage">
+          <div class="brand-stage-hero">
+            <pave-logo id="showcaseHeroLogo" state="idle" size="xl"></pave-logo>
+            <div class="brand-stage-lockup">
+              <div class="brand-stage-wordmark">PAVE</div>
+              <div class="brand-stage-tagline">KINETIC KEYSTONE · <span id="showcaseStateTag">IDLE</span></div>
+            </div>
+          </div>
+          <p class="brand-stage-desc" id="showcaseStateDesc">
+            Poised architectural keystone with calm optical breath.
+          </p>
+          <div class="brand-size-strip" aria-label="Logo size scale preview">
+            <div class="size-chip">
+              <pave-logo class="showcase-mirror-logo" state="idle" size="sm" decorative></pave-logo>
+              <span>26px</span>
+            </div>
+            <div class="size-chip">
+              <pave-logo class="showcase-mirror-logo" state="idle" size="md" decorative></pave-logo>
+              <span>40px</span>
+            </div>
+            <div class="size-chip">
+              <pave-logo class="showcase-mirror-logo" state="idle" size="lg" decorative></pave-logo>
+              <span>76px</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="brand-controls">
+          <div class="brand-control-section">
+            <span class="toolbar-label">Animation State (8 semantic states)</span>
+            <div class="state-grid" id="brandStateGrid" role="group" aria-label="Select logo state">
+              <button type="button" class="state-pill active" data-logo-state="idle">Idle</button>
+              <button type="button" class="state-pill" data-logo-state="loading">Loading</button>
+              <button type="button" class="state-pill" data-logo-state="scanning">Scanning</button>
+              <button type="button" class="state-pill" data-logo-state="success">Passed</button>
+              <button type="button" class="state-pill" data-logo-state="warning">Warning</button>
+              <button type="button" class="state-pill" data-logo-state="error">Error</button>
+              <button type="button" class="state-pill" data-logo-state="maintenance">Maintenance</button>
+              <button type="button" class="state-pill" data-logo-state="ai">AI Assist</button>
+            </div>
+          </div>
+
+          <div class="brand-control-row">
+            <div class="brand-control-section">
+              <span class="toolbar-label">Surface &amp; Mode</span>
+              <div class="mode-toggles" role="group" aria-label="Preview surface">
+                <button type="button" class="mode-btn active" data-brand-surface="dark">Obsidian</button>
+                <button type="button" class="mode-btn" data-brand-surface="light">Alabaster</button>
+                <button type="button" class="mode-btn" data-brand-surface="mono">Monochrome</button>
+              </div>
+            </div>
+
+            <div class="brand-control-section">
+              <span class="toolbar-label">Motion &amp; Export (WCAG 2.2.2)</span>
+              <div class="brand-motion-actions">
+                <button type="button" id="brandCycleBtn" class="btn btn-secondary btn-small">Start Auto-Cycle</button>
+                <button type="button" id="brandPauseBtn" class="btn btn-secondary btn-small">Pause Motion</button>
+                <button type="button" id="brandCopySvgBtn" class="btn btn-secondary btn-small">Copy SVG</button>
+                <button type="button" id="brandDownloadSvgBtn" class="btn btn-primary btn-small">Download SVG</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="brand-control-section">
+            <span class="toolbar-label">Web Component Embed</span>
+            <div class="brand-snippet-row">
+              <pre class="brand-snippet-pre"><code id="brandSnippetCode">&lt;pave-logo state="idle" size="md"&gt;&lt;/pave-logo&gt;</code></pre>
+              <span class="copy-control">
+                <button
+                  type="button"
+                  id="brandCopySnippetBtn"
+                  class="btn btn-secondary btn-small copy-action-btn"
+                  command="--copy"
+                  commandfor="brandSnippetCode"
+                  aria-label="Copy pave-logo HTML snippet"
+                >
+                  Copy Snippet
+                </button>
+                <span class="copy-feedback" role="status"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span class="modal-caption-text">Compositor-only transforms · WCAG 1.4.1 shape + color · prefers-reduced-motion &amp; Forced Colors ready</span>
+        <form method="dialog">
+          <button type="submit" class="btn btn-secondary btn-small">Close</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="tooltip" class="box-tooltip" role="tooltip" hidden></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

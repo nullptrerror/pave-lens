@@ -1,0 +1,496 @@
+// Copyright 2026 Matias Miranda Noriega (NullPtrError)
+// SPDX-License-Identifier: MPL-2.0
+
+/**
+ * Pure standalone HTML/CSV executive compliance report builders, page health
+ * summarizer, and WCAG contrast context parser for PAVE Lens.
+ */
+
+import { buildStandaloneLogoSvg } from './brand/pave-logo.js';
+import {
+  STANDARD_LABELS,
+  STATUS_LABELS,
+  computeComplianceScore,
+  escapeHtml,
+  statusClass,
+  summarizeProfiles,
+} from './report-helpers.js';
+
+/** @typedef {import('@nxf/pave-core').Issue} Issue */
+/** @typedef {import('@nxf/pave-core').ScanReport} ScanReport */
+
+/**
+ * @typedef {{
+ *   page: number,
+ *   failed: number,
+ *   warning: number,
+ *   total: number,
+ *   tone: 'failed' | 'warning' | 'passed'
+ * }} PageHealthEntry
+ */
+
+/**
+ * @typedef {{
+ *   pages: PageHealthEntry[],
+ *   documentFailed: number,
+ *   documentWarning: number
+ * }} PageHealthSummary
+ */
+
+/**
+ * Aggregates failed and warning occurrence counts for each page (`1..=pages`) and
+ * for document-level findings without a page number.
+ * @param {ScanReport | null | undefined} report
+ * @returns {PageHealthSummary}
+ */
+export function summarizePageHealth(report) {
+  const numPages = Math.max(0, report?.document?.pages ?? 0);
+  /** @type {PageHealthEntry[]} */
+  const pages = Array.from({ length: numPages }, (_, i) => ({
+    page: i + 1,
+    failed: 0,
+    warning: 0,
+    total: 0,
+    tone: 'passed',
+  }));
+  let documentFailed = 0;
+  let documentWarning = 0;
+
+  for (const issue of report?.issues ?? []) {
+    const cls = statusClass(issue);
+    if (cls !== 'failed' && cls !== 'warning') continue;
+
+    let counted = false;
+    if (issue.pages && Object.keys(issue.pages).length > 0) {
+      for (const [pageKey, count] of Object.entries(issue.pages)) {
+        const pageNum = Number(pageKey);
+        if (Number.isInteger(pageNum) && pageNum >= 1 && pageNum <= numPages && count > 0) {
+          pages[pageNum - 1][cls] += count;
+          counted = true;
+        }
+      }
+    }
+    if (typeof issue.documentOccurrences === 'number' && issue.documentOccurrences > 0) {
+      if (cls === 'failed') documentFailed += issue.documentOccurrences;
+      else documentWarning += issue.documentOccurrences;
+      counted = true;
+    }
+
+    if (!counted && Array.isArray(issue.occurrences)) {
+      for (const occ of issue.occurrences) {
+        const p = occ.pageNumber;
+        if (typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= numPages) {
+          pages[p - 1][cls] += 1;
+        } else if (cls === 'failed') {
+          documentFailed += 1;
+        } else {
+          documentWarning += 1;
+        }
+      }
+    }
+  }
+
+  for (const entry of pages) {
+    entry.total = entry.failed + entry.warning;
+    entry.tone = entry.failed > 0 ? 'failed' : entry.warning > 0 ? 'warning' : 'passed';
+  }
+
+  return { pages, documentFailed, documentWarning };
+}
+
+/**
+ * Parses PAVE's WCAG contrast occurrence context string into structured ratio metadata.
+ * Example: `"Contrast ratio 3.75:1 (minimum 4.5:1 for normal text, 9.0 pt)"`
+ * @param {string | null | undefined} context
+ * @returns {{ ratio: string, threshold: string, level: 'AA' | 'AAA', sizePt: string | null } | null}
+ */
+export function parseContrastContext(context) {
+  if (!context || typeof context !== 'string') return null;
+  const match = context.match(
+    /Contrast ratio\s+(\d+(?:\.\d+)?):1\s*\((minimum|enhanced)\s+(\d+(?:\.\d+)?):1[^,)]*(?:,\s*(\d+(?:\.\d+)?)\s*pt)?/i,
+  );
+  if (!match) return null;
+  const [, ratio, kind, threshold, sizePt] = match;
+  return {
+    ratio: `${ratio}:1`,
+    threshold: `${threshold}:1`,
+    level: kind.toLowerCase() === 'enhanced' ? 'AAA' : 'AA',
+    sizePt: sizePt ? `${sizePt}pt` : null,
+  };
+}
+
+/**
+ * Escapes a single CSV cell per RFC 4180 while neutralizing spreadsheet formula prefixes
+ * (`=`, `+`, `-`, `@`, `\t`, `\r`) to prevent CSV injection.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function escapeCsvCell(value) {
+  let str = value == null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Formats the unique sorted page list for an issue (e.g. `"1, 3, 5"` or `"Document"`).
+ * @param {Issue} issue
+ * @returns {string}
+ */
+export function formatIssuePages(issue) {
+  /** @type {Set<number>} */
+  const pageSet = new Set();
+  if (issue.pages) {
+    for (const key of Object.keys(issue.pages)) {
+      const n = Number(key);
+      if (Number.isInteger(n) && n >= 1) pageSet.add(n);
+    }
+  }
+  for (const occ of issue.occurrences ?? []) {
+    if (typeof occ.pageNumber === 'number' && occ.pageNumber >= 1) {
+      pageSet.add(occ.pageNumber);
+    }
+  }
+  const sorted = [...pageSet].sort((a, b) => a - b);
+  const hasDoc =
+    (issue.documentOccurrences ?? 0) > 0 ||
+    (issue.occurrences ?? []).some((o) => !o.pageNumber);
+  if (sorted.length === 0) return hasDoc ? 'Document' : '—';
+  const pageText =
+    sorted.length > 10 ? `${sorted.slice(0, 10).join(', ')} (+${sorted.length - 10})` : sorted.join(', ');
+  return hasDoc ? `Document; ${pageText}` : pageText;
+}
+
+/**
+ * Sorts issues failed-first, then warning, then other, preserving original relative order.
+ * @param {Issue[]} issues
+ * @returns {Issue[]}
+ */
+function sortIssues(issues) {
+  const order = { failed: 0, warning: 1, other: 2 };
+  return issues
+    .map((issue, idx) => ({ issue, idx }))
+    .sort((a, b) => order[statusClass(a.issue)] - order[statusClass(b.issue)] || a.idx - b.idx)
+    .map((x) => x.issue);
+}
+
+/**
+ * Builds an RFC 4180 CSV summary of all findings in a PAVE scan report.
+ * @param {ScanReport} report
+ * @returns {string}
+ */
+export function buildCsvReport(report) {
+  const header = [
+    'rule_id',
+    'status',
+    'standards',
+    'caption',
+    'occurrence_count',
+    'pages',
+    'sample_context',
+  ].join(',');
+  const rows = sortIssues(report?.issues ?? []).map((issue) => {
+    const standards = (issue.standards ?? [])
+      .map((s) => STANDARD_LABELS[s] ?? s)
+      .join('; ');
+    const count = issue.occurrenceCount ?? issue.occurrences?.length ?? 0;
+    const sampleContext = issue.occurrences?.find((o) => o.context)?.context ?? '';
+    return [
+      issue.id,
+      issue.status,
+      standards,
+      issue.caption ?? '',
+      count,
+      formatIssuePages(issue),
+      sampleContext,
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+  return [header, ...rows].join('\r\n') + '\r\n';
+}
+
+/**
+ * Builds a standalone, zero-dependency, print-ready, accessible HTML5 compliance report
+ * supporting both light and dark color schemes and responsive container-queried tables.
+ * @param {ScanReport} report
+ * @param {{ generatedAt?: string }} [options]
+ * @returns {string}
+ */
+export function buildStandaloneHtmlReport(report, options = {}) {
+  const score = computeComplianceScore(report);
+  const profiles = summarizeProfiles(report);
+  const sortedIssues = sortIssues(report?.issues ?? []);
+  const fileName = report?.document?.fileName || 'document.pdf';
+  const pages = report?.document?.pages ?? 0;
+  const durationMs =
+    typeof report?.scan?.durationSeconds === 'number'
+      ? `${(report.scan.durationSeconds * 1000).toFixed(1)} ms`
+      : '—';
+  const generatedAt = options.generatedAt ?? new Date().toISOString();
+  const logoState =
+    score.tone === 'failed' ? 'error' : score.tone === 'warning' ? 'warning' : 'success';
+  const logoSvg = buildStandaloneLogoSvg(logoState).replace(
+    'width="96" height="96"',
+    'width="44" height="44" aria-hidden="true"',
+  );
+
+  const profileCardsHtml = profiles
+    .map(
+      (p) =>
+        `<div class="profile-card tone-${p.failed ? 'failed' : p.warned ? 'warning' : 'passed'}">
+          <div class="profile-label">${escapeHtml(p.label)}</div>
+          <div class="profile-value">${escapeHtml(p.text)}</div>
+        </div>`,
+    )
+    .join('\n');
+
+  const rowsHtml =
+    sortedIssues.length === 0
+      ? `<tr><td colspan="6" class="empty-row">No accessibility issues found. All checks passed.</td></tr>`
+      : sortedIssues
+          .map((issue) => {
+            const cls = statusClass(issue);
+            const count = issue.occurrenceCount ?? issue.occurrences?.length ?? 0;
+            const standards = (issue.standards ?? [])
+              .map((s) => STANDARD_LABELS[s] ?? s)
+              .join(', ');
+            const sampleContext = issue.occurrences?.find((o) => o.context)?.context ?? '';
+            return `<tr>
+              <th scope="row"><code>${escapeHtml(issue.id)}</code></th>
+              <td><span class="pill pill-${cls}">${escapeHtml(STATUS_LABELS[cls] ?? issue.status)}</span></td>
+              <td>${escapeHtml(standards || '—')}</td>
+              <td class="num">${count.toLocaleString()}</td>
+              <td>${escapeHtml(formatIssuePages(issue))}</td>
+              <td>
+                <div>${escapeHtml(issue.caption ?? '')}</div>
+                ${sampleContext ? `<div class="ctx">${escapeHtml(sampleContext)}</div>` : ''}
+              </td>
+            </tr>`;
+          })
+          .join('\n');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>PAVE Accessibility Report — ${escapeHtml(fileName)}</title>
+  <style>
+    :root {
+      --bg-light: #f8fafc;
+      --bg-dark: #0b1120;
+      --surface-light: #ffffff;
+      --surface-dark: #111827;
+      --surface-alt-light: #f1f5f9;
+      --surface-alt-dark: #1e293b;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #475569;
+      --muted-dark: #94a3b8;
+      --border-light: #cbd5e1;
+      --border-dark: #334155;
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+      }
+    }
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    main { max-inline-size: 1120px; margin-inline: auto; display: grid; gap: 1.25rem; }
+    .report-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .brand-row { display: flex; align-items: center; gap: 0.9rem; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .doc-meta { font-size: 0.85rem; color: var(--muted); }
+    .score-pill {
+      padding: 0.55rem 1rem;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--border);
+    }
+    .tone-passed { background: rgba(16, 185, 129, 0.14); border-color: #10b981; }
+    .tone-warning { background: rgba(245, 158, 11, 0.14); border-color: #f59e0b; }
+    .tone-failed { background: rgba(239, 68, 68, 0.14); border-color: #ef4444; }
+    .profiles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+    .profile-card {
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .profile-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .profile-value { font-size: 1rem; font-weight: 700; margin-top: 0.2rem; }
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.88rem;
+      --label-2: "Status";
+      --label-3: "Standards";
+      --label-4: "Count";
+      --label-5: "Pages";
+      --label-6: "Details";
+    }
+    caption {
+      text-align: start;
+      padding: 0.9rem 1rem 0.6rem;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      text-align: start;
+      background: var(--surface-alt);
+      border-block: 1px solid var(--border);
+      padding: 0.65rem 0.85rem;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tbody th, tbody td {
+      padding: 0.65rem 0.85rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+      text-align: start;
+    }
+    tbody th { font-weight: 600; background: var(--surface); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; word-break: break-word; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+    .ctx { margin-top: 0.25rem; font-size: 0.8rem; color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .pill-failed { background: rgba(239, 68, 68, 0.18); color: #b91c1c; }
+    .pill-warning { background: rgba(245, 158, 11, 0.2); color: #92400e; }
+    .pill-other { background: var(--surface-alt); }
+    @media (prefers-color-scheme: dark) {
+      .pill-failed { color: #fca5a5; }
+      .pill-warning { color: #fcd34d; }
+    }
+    .empty-row { text-align: center; padding: 1.5rem; color: var(--muted); }
+    footer { font-size: 0.78rem; color: var(--muted); text-align: center; }
+    @container (width < 600px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tbody tr { margin: 0.75rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+      tbody th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-alt); }
+      tbody td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 700; }
+      tbody td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 700; }
+      tbody td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 700; }
+      tbody td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 700; }
+      tbody td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 700; }
+    }
+    @media print {
+      :root { color-scheme: light; --bg: #ffffff; --surface: #ffffff; --surface-alt: #f1f5f9; --text: #0f172a; --muted: #475569; --border: #cbd5e1; }
+      body { padding: 0; }
+      .table-wrapper { overflow: visible; border-radius: 0; }
+      thead th { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="report-header">
+      <div class="brand-row">
+        ${logoSvg}
+        <div>
+          <h1>PAVE Accessibility Report</h1>
+          <div class="doc-meta">${escapeHtml(fileName)} · ${pages} page${pages === 1 ? '' : 's'} · Scanned in ${escapeHtml(durationMs)} · Generated ${escapeHtml(generatedAt)}</div>
+        </div>
+      </div>
+      <div class="score-pill tone-${score.tone}">
+        ${score.percent}% ${escapeHtml(score.profileLabel)} (${score.passed.toLocaleString()} passed · ${score.failed.toLocaleString()} failed)
+      </div>
+    </header>
+    <section class="profiles-grid" aria-label="Standards summary">
+      ${profileCardsHtml}
+    </section>
+    <div tabindex="0" role="region" aria-labelledby="findings-table-caption" class="table-wrapper">
+      <table>
+        <caption id="findings-table-caption">Accessibility Findings (${sortedIssues.length} rule${sortedIssues.length === 1 ? '' : 's'})</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rule ID</th>
+            <th scope="col">Status</th>
+            <th scope="col">Standards</th>
+            <th scope="col">Count</th>
+            <th scope="col">Pages</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
+    <footer>Generated locally by PAVE Lens (MPL-2.0) · Zero cloud uploads</footer>
+  </main>
+</body>
+</html>
+`;
+}

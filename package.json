@@ -1,0 +1,38 @@
+{
+  "name": "pave-lens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser viewer for PAVE PDF/UA-1 and WCAG 2.x accessibility reports",
+  "homepage": "https://pave.nxf.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nullptrerror/pave-lens.git"
+  },
+  "license": "MPL-2.0",
+  "author": "Matias Miranda Noriega (NullPtrError)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.31.1",
+    "pdfjs-dist": "4.10.38"
+  },
+  "peerDependencies": {
+    "@nxf/pave-core": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@nxf/pave-core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.2.0"
+  }
+}
