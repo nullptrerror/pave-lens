@@ -15,9 +15,10 @@ Browser viewer for PAVE PDF/UA-1 and WCAG 2.x accessibility reports (`https://pa
 
 ```sh
 npm ci
-npm link @nxf/pave-core   # link a locally built @nxf/pave-core WebAssembly package
 npm run dev
 ```
+
+`@nxf/pave-core` is installed directly from npm. To test unreleased local `pave-core` changes, run `npm link @nxf/pave-core` after building the local WebAssembly package.
 
 ## Verification
 

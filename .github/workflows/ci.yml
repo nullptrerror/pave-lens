@@ -63,13 +63,12 @@ jobs:
         run: npm test
 
       - name: Build production bundle
-        env:
-          PAVE_ALLOW_ENGINE_STUB: "1"
         run: npm run build
 
-      - name: Verify bundle outputs and PDF.js font licence notices
+      - name: Verify bundle outputs, WASM engine asset, and PDF.js font licence notices
         run: |
           test -f dist/index.html
           test -f dist/_headers
           test -f dist/licenses/pdfjs/LICENSE_FOXIT
           test -f dist/licenses/pdfjs/LICENSE_LIBERATION
+          ls dist/assets/pave_wasm_bg-*.wasm
