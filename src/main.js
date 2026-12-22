@@ -25,6 +25,7 @@ import {
   isBoxInScope,
   issueVisible,
   nextOccurrenceIndex,
+  occurrenceDetail,
   sameGroup,
   statusClass,
   summarizeProfiles,
@@ -616,7 +617,7 @@ function updateSelectionInfo() {
   const occurrences = issue.occurrences ?? [];
   const occ = occIdx != null ? occurrences[occIdx] : null;
   const position = occ
-    ? `Occurrence ${occIdx + 1} of ${occurrences.length} · ${occ.pageNumber ? `Page ${occ.pageNumber}` : 'Document level'} · ${formatBounds(occ.bounds)}`
+    ? `Occurrence ${occIdx + 1} of ${occurrences.length} · ${occ.pageNumber ? `Page ${occ.pageNumber}` : 'Document level'}${occ.bounds ? ` · ${formatBounds(occ.bounds)}` : occ.context ? ` · ${occ.context}` : ''}`
     : `${issue.occurrenceCount ?? occurrences.length} findings at ${occurrences.length} locations`;
 
   info.innerHTML = `
@@ -766,10 +767,13 @@ function renderIssueList(report) {
         if (contrast) {
           pill.innerHTML = `${escapeHtml(locText)} <span class="contrast-pill level-${contrast.level.toLowerCase()}">${escapeHtml(contrast.ratio)}</span>`;
         } else {
-          pill.textContent = locText;
+          const detail = occurrenceDetail(occ);
+          pill.textContent = detail ? `${locText} · ${detail}` : locText;
         }
         pill.title = occ.context
-          ? `${occ.context} · ${formatBounds(occ.bounds)}`
+          ? occ.bounds
+            ? `${occ.context} · ${formatBounds(occ.bounds)}`
+            : occ.context
           : occ.bounds
             ? `Show box: ${formatBounds(occ.bounds)}`
             : occ.pageNumber

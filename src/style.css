@@ -368,6 +368,9 @@ body {
   background-color: #334155;
   color: #e2e8f0;
   cursor: pointer;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .occurrence-pill:hover,
 .occurrence-pill.active {
