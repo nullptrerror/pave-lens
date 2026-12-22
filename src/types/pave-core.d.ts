@@ -28,6 +28,9 @@ declare module '@nxf/pave-core' {
     caption?: string;
     status: string;
     standards?: string[];
+    /** Standards clauses behind the rule, most specific first. */
+    references?: string[];
+    /** Every occurrence; `occurrences` can list fewer in a very large report. */
     occurrenceCount?: number;
     pages?: Record<string, number>;
     documentOccurrences?: number;
@@ -54,7 +57,11 @@ declare module '@nxf/pave-core' {
       path?: string;
     };
     scan?: {
+      status?: string;
+      /** False when part of the document could not be checked; `errors` says which. */
+      engineCompleted?: boolean;
       durationSeconds?: number;
+      errors?: string[];
     };
     results?: {
       pdfua?: ProfileResult;

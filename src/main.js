@@ -28,6 +28,7 @@ import {
   sameGroup,
   statusClass,
   summarizeProfiles,
+  uncheckedParts,
 } from './report-helpers.js';
 import {
   buildCsvReport,
@@ -235,7 +236,8 @@ async function loadAndScanPdf(bytes, fileName) {
     if (scanSeq !== activeScanSeq) return;
     updateAiControlsState();
     const counts = countFindingsByStatus(currentReport);
-    setAppLogoState(counts.failed > 0 ? 'error' : counts.warning > 0 ? 'warning' : 'success');
+    const allClear = counts.warning === 0 && uncheckedParts(currentReport).length === 0;
+    setAppLogoState(counts.failed > 0 ? 'error' : allClear ? 'success' : 'warning');
   } catch (err) {
     if (scanSeq !== activeScanSeq) return;
     console.error('PDF.js render error:', err);
@@ -327,7 +329,7 @@ function updateComplianceScorecard(report, durationMs) {
   ring.dataset.tone = score.tone;
   ring.setAttribute(
     'aria-valuetext',
-    `${score.percent}% ${score.profileLabel} checks passed (${score.passed} passed, ${score.failed} failed, ${score.warned} warned)`,
+    `${score.percent}% ${score.profileLabel} checks passed (${score.passed} passed, ${score.failed} failed, ${score.warned} warned)${score.complete ? '' : ', not fully checked'}`,
   );
   if (!supportsCssAttrNumber) {
     ring.style.setProperty('--value', String(score.percent));
@@ -350,6 +352,15 @@ function updateComplianceScorecard(report, durationMs) {
         (p) =>
           `<span class="scorecard-chip ${p.badgeClass}">${escapeHtml(p.label)}: ${escapeHtml(p.text)}</span>`,
       )
+      .join('');
+  }
+
+  const uncheckedEl = document.getElementById('scorecardUnchecked');
+  const uncheckedList = document.getElementById('scorecardUncheckedList');
+  if (uncheckedEl && uncheckedList) {
+    uncheckedEl.hidden = score.complete;
+    uncheckedList.innerHTML = uncheckedParts(report)
+      .map((part) => `<li>${escapeHtml(part)}</li>`)
       .join('');
   }
 }
@@ -692,8 +703,11 @@ function renderIssueList(report) {
   if (warnEl) warnEl.textContent = String(counts.warning);
 
   if (!report.issues || report.issues.length === 0) {
-    container.innerHTML =
-      '<div class="empty-state">No accessibility issues found. All checks passed.</div>';
+    container.innerHTML = `<div class="empty-state">${
+      uncheckedParts(report).length === 0
+        ? 'No accessibility issues found. All checks passed.'
+        : 'No accessibility issues found in the parts that were checked.'
+    }</div>`;
     return;
   }
 
@@ -734,7 +748,8 @@ function renderIssueList(report) {
         <span class="issue-count status-${cls}" title="Total occurrences">${issue.occurrenceCount ?? issue.occurrences?.length ?? 0}</span>
       </div>
       <div class="issue-caption">${escapeHtml(issue.caption ?? '')}</div>
-      <div class="issue-standards">${standardsChipsHtml(issue)}</div>`;
+      <div class="issue-standards">${standardsChipsHtml(issue)}</div>
+      ${issue.references?.length ? `<div class="issue-references">${escapeHtml(issue.references.join(' · '))}</div>` : ''}`;
 
     const occurrencesDiv = document.createElement('div');
     occurrencesDiv.className = 'occurrences-container';

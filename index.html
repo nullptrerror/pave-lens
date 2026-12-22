@@ -91,6 +91,11 @@
               <div class="scorecard-headline" id="scorecardHeadline">PDF/UA-1 Pass Rate</div>
               <div class="scorecard-submeta" id="scorecardSubmeta">0 passed · 0 failed</div>
               <div class="scorecard-profiles" id="scorecardProfiles"></div>
+              <details class="scorecard-unchecked" id="scorecardUnchecked" hidden>
+                <summary>Not fully checked</summary>
+                <p>These parts may hold more issues than the list below.</p>
+                <ul id="scorecardUncheckedList"></ul>
+              </details>
               <div class="scorecard-exports" role="group" aria-label="Export accessibility report">
                 <button type="button" id="scorecardExportHtmlBtn" class="btn btn-secondary btn-xs" data-export-format="html">Export HTML</button>
                 <button type="button" id="scorecardExportCsvBtn" class="btn btn-secondary btn-xs" data-export-format="csv">Export CSV</button>
