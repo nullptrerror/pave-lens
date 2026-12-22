@@ -14,6 +14,7 @@ import {
   sameGroup,
   statusClass,
   summarizeProfiles,
+  uncheckedParts,
 } from '../src/report-helpers.js';
 
 test('statusClass categorizes failed, warning, and other statuses', () => {
@@ -39,14 +40,16 @@ test('formatBounds formats rectangles or reports page-only findings', () => {
 
 test('issueVisible filters by status toggles and search query', () => {
   const issue = {
-    id: 'FigureHasAltText-AltTextMissing',
-    caption: 'Alternative text missing for "Figure" structure element',
+    id: 'figure-alt/missing',
+    caption: 'Figure has no alternative text',
     status: 'failed',
+    references: ['ISO 14289-1:2014, 7.3', 'Matterhorn 13-004'],
   };
   assert.equal(issueVisible(issue, { failed: true, warning: true }, ''), true);
   assert.equal(issueVisible(issue, { failed: false, warning: true }, ''), false);
   assert.equal(issueVisible(issue, { failed: true, warning: true }, 'figure'), true);
   assert.equal(issueVisible(issue, { failed: true, warning: true }, 'table'), false);
+  assert.equal(issueVisible(issue, { failed: true, warning: true }, 'matterhorn 13-004'), true);
 });
 
 test('countFindingsByStatus aggregates occurrenceCount across issues', () => {
@@ -106,14 +109,14 @@ test('computeComplianceScore computes honest pass rates and semantic tones', () 
       ...base,
       results: { pdfua: { status: 'passed', counts: { passed: 42, warned: 0, failed: 0 } } },
     }),
-    { percent: 100, passed: 42, warned: 0, failed: 0, tone: 'passed', profileLabel: 'PDF/UA-1' },
+    { percent: 100, passed: 42, warned: 0, failed: 0, tone: 'passed', profileLabel: 'PDF/UA-1', complete: true },
   );
   assert.deepEqual(
     computeComplianceScore({
       ...base,
       results: { pdfua: { status: 'warning', counts: { passed: 42, warned: 3, failed: 0 } } },
     }),
-    { percent: 100, passed: 42, warned: 3, failed: 0, tone: 'warning', profileLabel: 'PDF/UA-1' },
+    { percent: 100, passed: 42, warned: 3, failed: 0, tone: 'warning', profileLabel: 'PDF/UA-1', complete: true },
   );
   // Clamps to 99% when any failure remains so 100% strictly means zero failures
   assert.deepEqual(
@@ -121,13 +124,59 @@ test('computeComplianceScore computes honest pass rates and semantic tones', () 
       ...base,
       results: { pdfua: { status: 'failed', counts: { passed: 10000, warned: 0, failed: 1 } } },
     }),
-    { percent: 99, passed: 10000, warned: 0, failed: 1, tone: 'failed', profileLabel: 'PDF/UA-1' },
+    { percent: 99, passed: 10000, warned: 0, failed: 1, tone: 'failed', profileLabel: 'PDF/UA-1', complete: true },
   );
   assert.deepEqual(
     computeComplianceScore({
       ...base,
       results: { wcag: { status: 'failed', counts: { passed: 3, warned: 1, failed: 1 } } },
     }),
-    { percent: 75, passed: 3, warned: 1, failed: 1, tone: 'failed', profileLabel: 'WCAG 2.x' },
+    { percent: 75, passed: 3, warned: 1, failed: 1, tone: 'failed', profileLabel: 'WCAG 2.x', complete: true },
   );
+});
+
+const partlyChecked = {
+  document: { fileName: 'damaged.pdf', pages: 9 },
+  scan: {
+    engineCompleted: false,
+    errors: [
+      'Page 2: stream data ends early',
+      'Page 5: document content limit',
+      'Page 6: document content limit',
+      'Page 7: document content limit',
+      'Page 9: document content limit',
+      'Page 2: stream data ends early',
+      'Structure elements nested too deeply could not be checked',
+    ],
+  },
+  results: { pdfua: { status: 'passed', counts: { passed: 40, warned: 0, failed: 0 } } },
+  issues: [],
+};
+
+test('uncheckedParts groups pages that share a reason', () => {
+  assert.deepEqual(uncheckedParts(partlyChecked), [
+    'Page 2: stream data ends early',
+    'Pages 5–7, 9: document content limit',
+    'Structure elements nested too deeply could not be checked',
+  ]);
+});
+
+test('uncheckedParts is empty for a complete report and never for an incomplete one', () => {
+  const document = { fileName: 'a.pdf', pages: 1 };
+  assert.deepEqual(uncheckedParts({ document, issues: [] }), []);
+  assert.deepEqual(uncheckedParts({ document, scan: { engineCompleted: true }, issues: [] }), []);
+  assert.deepEqual(uncheckedParts(null), []);
+  assert.deepEqual(uncheckedParts({ document, scan: { engineCompleted: false }, issues: [] }), [
+    'The engine did not say which part.',
+  ]);
+});
+
+test('a partly checked document never scores 100% or passes a profile', () => {
+  const score = computeComplianceScore(partlyChecked);
+  assert.equal(score.percent, 99);
+  assert.equal(score.tone, 'warning');
+  assert.equal(score.complete, false);
+  const [pdfua] = summarizeProfiles(partlyChecked);
+  assert.equal(pdfua.text, 'not fully checked');
+  assert.equal(pdfua.badgeClass, 'badge-warning');
 });

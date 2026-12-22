@@ -66,7 +66,7 @@ Browser viewer application (Vite) for PAVE PDF/UA-1 and WCAG 2.x accessibility r
 
 ## Repo rules
 
-- **Engine dependency:** consume `pave-core` through its npm WebAssembly package (`@nxf/pave-core`). Until `@nxf/pave-core` is published to npm, it is declared as an optional peer dependency and linked locally via `npm link @nxf/pave-core`; CI verifies bundling with `PAVE_ALLOW_ENGINE_STUB=1 npm run build`.
+- **Engine dependency:** consume `pave-core` through its npm WebAssembly package (`@nxf/pave-core`), a normal dependency. To try an unreleased engine, build its package and run `npm link @nxf/pave-core`.
 - **No committed sibling paths:** never commit a `file:` dependency pointing to a sibling repository. Use `npm link` locally and keep it out of git.
 
 ## Agent docs

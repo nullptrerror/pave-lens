@@ -340,6 +340,12 @@ body {
   line-height: 1.3;
 }
 
+.issue-references {
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
 .issue-standards {
   margin-bottom: 0.2rem;
 }
@@ -1595,6 +1601,29 @@ progress.progress-ring[data-tone="failed"] {
   flex-wrap: wrap;
   gap: 0.3rem;
   margin-top: 0.15rem;
+}
+
+.scorecard-unchecked {
+  font-size: 0.72rem;
+  color: #fcd34d;
+}
+
+.scorecard-unchecked summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.scorecard-unchecked p,
+.scorecard-unchecked ul {
+  margin: 0.25rem 0 0;
+  color: var(--text-secondary);
+}
+
+.scorecard-unchecked ul {
+  max-block-size: 9rem;
+  overflow-y: auto;
+  padding-inline-start: 1.1rem;
+  overflow-wrap: anywhere;
 }
 
 .scorecard-chip {

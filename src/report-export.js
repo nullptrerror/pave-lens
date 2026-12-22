@@ -14,6 +14,7 @@ import {
   escapeHtml,
   statusClass,
   summarizeProfiles,
+  uncheckedParts,
 } from './report-helpers.js';
 
 /** @typedef {import('@nxf/pave-core').Issue} Issue */
@@ -192,6 +193,7 @@ export function buildCsvReport(report) {
     'occurrence_count',
     'pages',
     'sample_context',
+    'references',
   ].join(',');
   const rows = sortIssues(report?.issues ?? []).map((issue) => {
     const standards = (issue.standards ?? [])
@@ -207,6 +209,7 @@ export function buildCsvReport(report) {
       count,
       formatIssuePages(issue),
       sampleContext,
+      (issue.references ?? []).join('; '),
     ]
       .map(escapeCsvCell)
       .join(',');
@@ -225,6 +228,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
   const score = computeComplianceScore(report);
   const profiles = summarizeProfiles(report);
   const sortedIssues = sortIssues(report?.issues ?? []);
+  const unchecked = uncheckedParts(report);
   const fileName = report?.document?.fileName || 'document.pdf';
   const pages = report?.document?.pages ?? 0;
   const durationMs =
@@ -249,9 +253,18 @@ export function buildStandaloneHtmlReport(report, options = {}) {
     )
     .join('\n');
 
+  const uncheckedHtml =
+    unchecked.length === 0
+      ? ''
+      : `<section class="unchecked tone-warning" aria-labelledby="unchecked-heading">
+      <h2 id="unchecked-heading">Not fully checked</h2>
+      <p>PAVE could not check these parts, so they may hold more issues than this report lists.</p>
+      <ul>${unchecked.map((part) => `<li>${escapeHtml(part)}</li>`).join('')}</ul>
+    </section>`;
+
   const rowsHtml =
     sortedIssues.length === 0
-      ? `<tr><td colspan="6" class="empty-row">No accessibility issues found. All checks passed.</td></tr>`
+      ? `<tr><td colspan="6" class="empty-row">${score.complete ? 'No accessibility issues found. All checks passed.' : 'No accessibility issues found in the parts that were checked.'}</td></tr>`
       : sortedIssues
           .map((issue) => {
             const cls = statusClass(issue);
@@ -260,6 +273,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
               .map((s) => STANDARD_LABELS[s] ?? s)
               .join(', ');
             const sampleContext = issue.occurrences?.find((o) => o.context)?.context ?? '';
+            const references = (issue.references ?? []).join('; ');
             return `<tr>
               <th scope="row"><code>${escapeHtml(issue.id)}</code></th>
               <td><span class="pill pill-${cls}">${escapeHtml(STATUS_LABELS[cls] ?? issue.status)}</span></td>
@@ -269,6 +283,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
               <td>
                 <div>${escapeHtml(issue.caption ?? '')}</div>
                 ${sampleContext ? `<div class="ctx">${escapeHtml(sampleContext)}</div>` : ''}
+                ${references ? `<div class="ctx">${escapeHtml(references)}</div>` : ''}
               </td>
             </tr>`;
           })
@@ -371,6 +386,9 @@ export function buildStandaloneHtmlReport(report, options = {}) {
     }
     .profile-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
     .profile-value { font-size: 1rem; font-weight: 700; margin-top: 0.2rem; }
+    .unchecked { padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid; }
+    .unchecked h2 { margin: 0; font-size: 1rem; }
+    .unchecked p, .unchecked ul { margin: 0.35rem 0 0; font-size: 0.88rem; }
     .table-wrapper {
       overflow: auto;
       max-inline-size: 100%;
@@ -467,6 +485,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
         ${score.percent}% ${escapeHtml(score.profileLabel)} (${score.passed.toLocaleString()} passed · ${score.failed.toLocaleString()} failed)
       </div>
     </header>
+    ${uncheckedHtml}
     <section class="profiles-grid" aria-label="Standards summary">
       ${profileCardsHtml}
     </section>

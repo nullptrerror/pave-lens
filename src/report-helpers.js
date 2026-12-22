@@ -79,7 +79,52 @@ export function issueVisible(issue, statusFilter, filterText) {
   if (cls !== 'other' && !statusFilter[cls]) return false;
   const query = filterText.trim().toLowerCase();
   if (!query) return true;
-  return `${issue.id} ${issue.caption ?? ''}`.toLowerCase().includes(query);
+  return [issue.id, issue.caption ?? '', ...(issue.references ?? [])]
+    .join(' ')
+    .toLowerCase()
+    .includes(query);
+}
+
+/**
+ * Lists what the engine could not check, one line for each reason. Pages that share a reason
+ * share a line, so a document with thousands of unread pages still gives a short list.
+ * Empty when everything was checked.
+ * @param {ScanReport | null | undefined} report
+ * @returns {string[]}
+ */
+export function uncheckedParts(report) {
+  const errors = report?.scan?.errors ?? [];
+  if (errors.length === 0) {
+    return report?.scan?.engineCompleted === false ? ['The engine did not say which part.'] : [];
+  }
+  /** @type {Map<string, Set<number>>} */
+  const pagesByReason = new Map();
+  for (const error of errors) {
+    const [, page, reason] = error.match(/^Page (\d+): (.*)$/s) ?? [null, null, error];
+    const pages = pagesByReason.get(reason) ?? new Set();
+    if (page) pages.add(Number(page));
+    pagesByReason.set(reason, pages);
+  }
+  return [...pagesByReason].map(([reason, pages]) => {
+    if (pages.size === 0) return reason;
+    return `Page${pages.size === 1 ? '' : 's'} ${formatPageRanges(pages)}: ${reason}`;
+  });
+}
+
+/**
+ * Formats page numbers as ranges, for example `"1–3, 7"`.
+ * @param {Iterable<number>} pages
+ * @returns {string}
+ */
+function formatPageRanges(pages) {
+  /** @type {Array<[number, number]>} */
+  const ranges = [];
+  for (const page of [...pages].sort((a, b) => a - b)) {
+    const last = ranges[ranges.length - 1];
+    if (last && page === last[1] + 1) last[1] = page;
+    else ranges.push([page, page]);
+  }
+  return ranges.map(([from, to]) => (from === to ? `${from}` : `${from}–${to}`)).join(', ');
 }
 
 /**
@@ -110,18 +155,25 @@ export function summarizeProfiles(report) {
     ['wcag', 'WCAG'],
     ['quality', 'Quality'],
   ];
+  const complete = uncheckedParts(report).length === 0;
   const out = [];
   for (const [key, label] of defs) {
     const result = report?.results?.[key];
     if (!result) continue;
     const warned = result.counts?.warned ?? 0;
     const failed = result.counts?.failed ?? 0;
-    const badgeClass = failed ? 'badge-failed' : warned ? 'badge-warning' : 'badge-passed';
+    const badgeClass = failed
+      ? 'badge-failed'
+      : warned || !complete
+        ? 'badge-warning'
+        : 'badge-passed';
     const text = failed
       ? `${failed} failed${warned ? `, ${warned} warned` : ''}`
       : warned
         ? `${warned} warned`
-        : 'passed';
+        : complete
+          ? 'passed'
+          : 'not fully checked';
     out.push({ key, label, badgeClass, text, warned, failed });
   }
   return out;
@@ -144,9 +196,10 @@ export function isBoxInScope(scope, selection, issue, occIdx) {
 
 /**
  * Computes the overall PDF/UA-1 (or fallback WCAG) compliance pass percentage and semantic tone.
- * Clamps to 99% whenever at least one failure remains so 100% strictly denotes zero failures.
+ * Clamps to 99% whenever a failure remains or part of the document was not checked, so 100%
+ * strictly denotes a complete check with zero failures.
  * @param {ScanReport | null | undefined} report
- * @returns {{ percent: number, passed: number, warned: number, failed: number, tone: 'passed' | 'warning' | 'failed', profileLabel: string }}
+ * @returns {{ percent: number, passed: number, warned: number, failed: number, tone: 'passed' | 'warning' | 'failed', profileLabel: string, complete: boolean }}
  */
 export function computeComplianceScore(report) {
   const pdfua = report?.results?.pdfua?.counts;
@@ -158,9 +211,10 @@ export function computeComplianceScore(report) {
   const failed = counts.failed ?? 0;
   const total = passed + failed;
   let percent = total > 0 ? Math.round((passed / total) * 100) : failed > 0 ? 0 : 100;
-  if (failed > 0 && percent >= 100) percent = 99;
-  const tone = failed > 0 ? 'failed' : warned > 0 ? 'warning' : 'passed';
-  return { percent, passed, warned, failed, tone, profileLabel };
+  const complete = uncheckedParts(report).length === 0;
+  if ((failed > 0 || !complete) && percent >= 100) percent = 99;
+  const tone = failed > 0 ? 'failed' : warned > 0 || !complete ? 'warning' : 'passed';
+  return { percent, passed, warned, failed, tone, profileLabel, complete };
 }
 
 /**

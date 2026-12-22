@@ -22,7 +22,7 @@ const sampleReport = {
   },
   issues: [
     {
-      id: 'TextContentHasValidContrast-NotEnoughEnhancedContrast',
+      id: 'text-contrast/below-aaa',
       caption: 'Enhanced contrast warning',
       status: 'warning',
       standards: ['wcag'],
@@ -36,10 +36,11 @@ const sampleReport = {
       ],
     },
     {
-      id: 'FigureHasAltText-AltTextMissing',
+      id: 'figure-alt/missing',
       caption: '=HYPERLINK("https://evil.example","Alt missing")',
       status: 'failed',
       standards: ['pdfua', 'wcag'],
+      references: ['ISO 14289-1:2014, 7.3', 'Matterhorn 13-004'],
       occurrenceCount: 2,
       pages: { '1': 1 },
       documentOccurrences: 1,
@@ -66,7 +67,7 @@ test('summarizePageHealth falls back to occurrences when pages map is absent', (
     document: { fileName: 'occ.pdf', pages: 2 },
     issues: [
       {
-        id: 'Test-Rule',
+        id: 'figure-alt/missing',
         status: 'failed',
         occurrences: [{ pageNumber: 2 }, { pageNumber: 2 }, {}],
       },
@@ -104,9 +105,11 @@ test('buildCsvReport sorts failed before warning and escapes formulas', () => {
   const csv = buildCsvReport(sampleReport);
   const lines = csv.trim().split('\r\n');
   assert.equal(lines.length, 3);
-  assert.equal(lines[0], 'rule_id,status,standards,caption,occurrence_count,pages,sample_context');
-  assert.match(lines[1], /^FigureHasAltText-AltTextMissing,failed,PDF\/UA; WCAG,"'=HYPERLINK/);
-  assert.match(lines[2], /^TextContentHasValidContrast-NotEnoughEnhancedContrast,warning,WCAG/);
+  assert.equal(lines[0], 'rule_id,status,standards,caption,occurrence_count,pages,sample_context,references');
+  assert.match(lines[1], /"ISO 14289-1:2014, 7\.3; Matterhorn 13-004"$/);
+  assert.match(lines[2], /,$/);
+  assert.match(lines[1], /^figure-alt\/missing,failed,PDF\/UA; WCAG,"'=HYPERLINK/);
+  assert.match(lines[2], /^text-contrast\/below-aaa,warning,WCAG/);
 });
 
 test('formatIssuePages formats combined document and page lists', () => {
@@ -121,8 +124,10 @@ test('buildStandaloneHtmlReport escapes untrusted text and emits accessible dark
   assert.ok(html.includes('@container (width < 600px)'));
   assert.ok(html.includes('demo&lt;script&gt;.pdf'));
   assert.ok(!html.includes('demo<script>.pdf'));
-  assert.ok(html.includes('FigureHasAltText-AltTextMissing'));
+  assert.ok(html.includes('figure-alt/missing'));
   assert.ok(html.includes('93% PDF/UA-1'));
+  assert.ok(html.includes('ISO 14289-1:2014, 7.3; Matterhorn 13-004'));
+  assert.ok(!html.includes('Not fully checked'));
 });
 
 test('buildStandaloneHtmlReport handles clean zero-issue reports', () => {
@@ -136,4 +141,20 @@ test('buildStandaloneHtmlReport handles clean zero-issue reports', () => {
   );
   assert.ok(html.includes('100% PDF/UA-1'));
   assert.ok(html.includes('No accessibility issues found. All checks passed.'));
+});
+
+test('buildStandaloneHtmlReport says when a document was not fully checked', () => {
+  const html = buildStandaloneHtmlReport(
+    {
+      document: { fileName: 'damaged.pdf', pages: 4 },
+      scan: { engineCompleted: false, errors: ['Page 3: <b>stream</b> ends early'] },
+      results: { pdfua: { status: 'passed', counts: { passed: 12, warned: 0, failed: 0 } } },
+      issues: [],
+    },
+    { generatedAt: '2026-12-20T07:00:00Z' },
+  );
+  assert.ok(html.includes('Not fully checked'));
+  assert.ok(html.includes('Page 3: &lt;b&gt;stream&lt;/b&gt; ends early'));
+  assert.ok(!html.includes('100% PDF/UA-1'));
+  assert.ok(!html.includes('All checks passed'));
 });
