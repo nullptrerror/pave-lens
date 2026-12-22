@@ -10,6 +10,7 @@ import {
   formatBounds,
   isBoxInScope,
   issueVisible,
+  occurrenceDetail,
   nextOccurrenceIndex,
   sameGroup,
   statusClass,
@@ -179,4 +180,26 @@ test('a partly checked document never scores 100% or passes a profile', () => {
   const [pdfua] = summarizeProfiles(partlyChecked);
   assert.equal(pdfua.text, 'not fully checked');
   assert.equal(pdfua.badgeClass, 'badge-warning');
+});
+
+test('occurrenceDetail names what a finding without a box is about', () => {
+  const detail = (/** @type {string | undefined} */ context) => occurrenceDetail({ context });
+  assert.equal(detail('Structure element Document/Table[2]/TR[5]'), 'Table[2]/TR[5]');
+  assert.equal(detail('Structure element Document/P[7]'), 'Document/P[7]');
+  assert.equal(detail('Structure element Link[1]'), 'Link[1]');
+  assert.equal(detail('Object 7 0: unknown word'), 'Object 7 0: unknown word');
+  assert.equal(
+    detail('/P names object 8 0, but object 6 0 lists the element'),
+    '/P names object 8 0, but object 6 0 lists the e…',
+  );
+});
+
+test('occurrenceDetail is empty when the box or the contrast ratio says enough', () => {
+  const bounds = { left: 0, bottom: 0, right: 10, top: 10 };
+  assert.equal(occurrenceDetail({}), '');
+  assert.equal(occurrenceDetail({ context: 'Structure element P', bounds }), '');
+  assert.equal(
+    occurrenceDetail({ context: 'Contrast ratio 3.75:1 (minimum 4.5:1 for normal text, 9.0 pt)' }),
+    '',
+  );
 });

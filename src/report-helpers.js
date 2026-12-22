@@ -58,6 +58,20 @@ export function formatBounds(bounds) {
 }
 
 /**
+ * Names in a few words what an occurrence without a box is about, for its button in the list.
+ * Of a path in the structure tree, the last two steps. Empty when the box or a contrast ratio
+ * already says enough.
+ * @param {Pick<Occurrence, 'bounds' | 'context'>} occurrence
+ * @returns {string}
+ */
+export function occurrenceDetail({ bounds, context }) {
+  if (bounds || !context || /^Contrast ratio /.test(context)) return '';
+  const path = context.match(/^Structure element (\S+)$/)?.[1];
+  const text = path ? path.split('/').slice(-2).join('/') : context;
+  return text.length > 48 ? `${text.slice(0, 47)}…` : text;
+}
+
+/**
  * Checks whether two issue objects belong to the same `(id, status)` group.
  * @param {Issue | null | undefined} a
  * @param {Issue | null | undefined} b
