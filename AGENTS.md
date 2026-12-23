@@ -48,7 +48,7 @@
 
 # pave-lens
 
-Browser viewer application (Vite) for PAVE PDF/UA-1 and WCAG 2.x accessibility reports. This is a clean-side repository.
+Browser viewer application (Vite) for PAVE PDF/UA and WCAG 2.2 accessibility reports. This is a clean-side repository.
 
 ## Commands
 
@@ -61,6 +61,7 @@ Browser viewer application (Vite) for PAVE PDF/UA-1 and WCAG 2.x accessibility r
 | Run unit tests | `npm test` |
 | Production build | `npm run build` |
 | Preview production build | `npm run preview` |
+| Scan the samples in Chrome (after a build) | `node tests/viewer-in-chrome.mjs [chrome]` |
 | Boundary scan | `node tools/pave/boundary-scan.mjs --tree .` |
 | Neutrality & sync checks | `node tools/pave/neutral-check.mjs --repo . --check-sync --check-adapt` |
 
