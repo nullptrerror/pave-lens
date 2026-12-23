@@ -13,7 +13,11 @@
 export const STATUS_LABELS = /** @type {Record<string, string>} */ ({
   failed: 'Failed',
   warning: 'Warning',
+  unchecked: 'Not checked',
 });
+
+/** The statuses from the most to the least urgent. */
+export const STATUS_ORDER = { failed: 0, unchecked: 1, warning: 2, other: 3 };
 
 export const STANDARD_LABELS = /** @type {Record<string, string>} */ ({
   pdfua: 'PDF/UA',
@@ -24,10 +28,11 @@ export const STANDARD_LABELS = /** @type {Record<string, string>} */ ({
 /**
  * Normalizes an issue's status into a CSS/grouping class.
  * @param {Pick<Issue, 'status'>} issue
- * @returns {'failed' | 'warning' | 'other'}
+ * @returns {'failed' | 'warning' | 'unchecked' | 'other'}
  */
 export function statusClass(issue) {
   if (issue.status === 'warning') return 'warning';
+  if (issue.status === 'not-checked') return 'unchecked';
   if (issue.status === 'failed') return 'failed';
   return 'other';
 }
@@ -48,6 +53,16 @@ export function escapeHtml(value) {
 }
 
 /**
+ * A number with its noun, for example `1 rule` or `3 rules`.
+ * @param {number} count
+ * @param {string} noun
+ * @returns {string}
+ */
+export function plural(count, noun) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
  * Formats PDF bounding coordinates `[left, bottom, right, top]` to one decimal place.
  * @param {Bounds | null | undefined} bounds
  * @returns {string}
@@ -58,26 +73,51 @@ export function formatBounds(bounds) {
 }
 
 /**
- * Names in a few words what an occurrence is about, for its button in the list. Of a path in the
- * structure tree, the last two steps. Empty for a contrast ratio, which has its own label.
- * @param {Pick<Occurrence, 'context'>} occurrence
+ * Names in a few words what an occurrence is about, for its button in the list: its context, or
+ * the last two steps of the path to its structure element. Empty for a contrast ratio, which has
+ * its own label.
+ * @param {Pick<Occurrence, 'context' | 'element'>} occurrence
  * @returns {string}
  */
-export function occurrenceDetail({ context }) {
-  if (!context || /^Contrast ratio /.test(context)) return '';
-  const path = context.match(/^Structure element (\S+)$/)?.[1];
-  const text = path ? path.split('/').slice(-2).join('/') : context;
+export function occurrenceDetail({ context, element }) {
+  if (context && /^Contrast ratio /.test(context)) return '';
+  const text = context || (element?.path ?? '').split('/').slice(-2).join('/');
   return text.length > 48 ? `${text.slice(0, 47)}…` : text;
 }
 
 /**
- * Says where an occurrence is and what it is about: its page, the detail, and its box.
- * @param {Pick<Occurrence, 'pageNumber' | 'bounds' | 'context'>} occurrence
+ * Names the structure element of an occurrence, for example `Document/Table[2]/TR (object 41)`.
+ * @param {Pick<Occurrence, 'element'>} occurrence
  * @returns {string}
  */
-export function occurrencePlace({ pageNumber, bounds, context }) {
+export function elementName({ element }) {
+  if (!element) return '';
+  return element.objectNumber ? `${element.path} (object ${element.objectNumber})` : element.path;
+}
+
+/**
+ * The boxes of an occurrence on all pages. An element can be on several.
+ * @param {Pick<Occurrence, 'pageNumber' | 'bounds' | 'element'>} occurrence
+ * @returns {Array<{ pageNumber: number, bounds: Bounds }>}
+ */
+export function occurrenceBoxes({ pageNumber, bounds, element }) {
+  const places = [{ pageNumber, bounds }, ...(element?.otherPages ?? [])];
+  return /** @type {Array<{ pageNumber: number, bounds: Bounds }>} */ (
+    places.filter((place) => place.pageNumber && place.bounds)
+  );
+}
+
+/**
+ * Says where an occurrence is and what it is about: its page, the detail, its element, and its box.
+ * @param {Pick<Occurrence, 'pageNumber' | 'bounds' | 'context' | 'element'>} occurrence
+ * @returns {string}
+ */
+export function occurrencePlace({ pageNumber, bounds, context, element }) {
   const parts = [pageNumber ? `Page ${pageNumber}` : 'Document level'];
+  const others = (element?.pageCount ?? 1) - 1;
+  if (others > 0) parts[0] += ` and ${others} more`;
   if (context) parts.push(context);
+  if (element) parts.push(elementName({ element }));
   if (bounds) parts.push(formatBounds(bounds));
   return parts.join(' · ');
 }
@@ -93,7 +133,8 @@ export function sameGroup(a, b) {
 }
 
 /**
- * Checks whether an issue passes the active status and search filters.
+ * Checks whether an issue passes the active status and search filters. What could not be checked
+ * has no filter of its own and always stays in the list.
  * @param {Issue} issue
  * @param {{ failed: boolean, warning: boolean }} statusFilter
  * @param {string} filterText
@@ -101,7 +142,7 @@ export function sameGroup(a, b) {
  */
 export function issueVisible(issue, statusFilter, filterText) {
   const cls = statusClass(issue);
-  if (cls !== 'other' && !statusFilter[cls]) return false;
+  if (statusFilter[cls] === false) return false;
   const query = filterText.trim().toLowerCase();
   if (!query) return true;
   return [issue.id, issue.caption ?? '', ...(issue.references ?? [])]
@@ -169,39 +210,55 @@ export function countFindingsByStatus(report) {
 }
 
 /**
- * Builds profile status badges (`PDF/UA`, `WCAG`, `Quality`) from a scan report.
+ * The standards that a report is about, with their version, for example `PDF/UA-1`.
+ * @param {ScanReport | null | undefined} report
+ * @returns {{ pdfua: string, wcag: string, quality: string }}
+ */
+export function profileLabels(report) {
+  const { pdfuaPart = 1, wcag } = report?.results ?? {};
+  return {
+    pdfua: `PDF/UA-${pdfuaPart}`,
+    wcag: ['WCAG', wcag?.version, wcag?.level].filter(Boolean).join(' '),
+    quality: 'Quality',
+  };
+}
+
+/**
+ * Builds profile status badges (`PDF/UA-1`, `WCAG 2.2 AA`, `Quality`) from a scan report.
  * @param {ScanReport | null | undefined} report
  * @returns {Array<{ key: string, label: string, badgeClass: string, text: string, warned: number, failed: number }>}
  */
 export function summarizeProfiles(report) {
-  /** @type {Array<[string, string]>} */
-  const defs = [
-    ['pdfua', 'PDF/UA'],
-    ['wcag', 'WCAG'],
-    ['quality', 'Quality'],
-  ];
-  const complete = uncheckedParts(report).length === 0;
   const out = [];
-  for (const [key, label] of defs) {
+  for (const [key, label] of Object.entries(profileLabels(report))) {
     const result = report?.results?.[key];
     if (!result) continue;
-    const warned = result.counts?.warned ?? 0;
-    const failed = result.counts?.failed ?? 0;
-    const badgeClass = failed
-      ? 'badge-failed'
-      : warned || !complete
-        ? 'badge-warning'
-        : 'badge-passed';
-    const text = failed
-      ? `${failed} failed${warned ? `, ${warned} warned` : ''}`
-      : warned
-        ? `${warned} warned`
-        : complete
-          ? 'passed'
-          : 'not fully checked';
-    out.push({ key, label, badgeClass, text, warned, failed });
+    const { warned, failed } = result.counts;
+    const parts = [];
+    if (failed) parts.push(`${failed} failed`);
+    if (warned) parts.push(`${warned} warned`);
+    if (result.counts.notChecked) parts.push('not fully checked');
+    const badgeClass = failed ? 'badge-failed' : parts.length ? 'badge-warning' : 'badge-passed';
+    out.push({ key, label, badgeClass, text: parts.join(', ') || 'passed', warned, failed });
   }
   return out;
+}
+
+/**
+ * Says how much of WCAG the rules looked at, and which criteria a person still has to check.
+ * Null for a report that does not say it.
+ * @param {ScanReport | null | undefined} report
+ * @returns {{ summary: string, byPerson: string } | null}
+ */
+export function describeCoverage(report) {
+  const coverage = report?.results?.wcag?.coverage;
+  if (!coverage) return null;
+  const { partlyChecked, nothingToCheck, notChecked } = coverage;
+  const total = partlyChecked.length + nothingToCheck.length + notChecked.length;
+  return {
+    summary: `Rules looked at ${partlyChecked.length} of ${total} criteria, and at each of them only in part.`,
+    byPerson: notChecked.join(', '),
+  };
 }
 
 /**
@@ -220,7 +277,7 @@ export function isBoxInScope(scope, selection, issue, occIdx) {
 }
 
 /**
- * Computes the overall PDF/UA-1 (or fallback WCAG) compliance pass percentage and semantic tone.
+ * Computes the overall PDF/UA (or fallback WCAG) compliance pass percentage and semantic tone.
  * Clamps to 99% whenever a failure remains or part of the document was not checked, so 100%
  * strictly denotes a complete check with zero failures.
  * @param {ScanReport | null | undefined} report
@@ -230,7 +287,7 @@ export function computeComplianceScore(report) {
   const pdfua = report?.results?.pdfua?.counts;
   const wcag = report?.results?.wcag?.counts;
   const counts = pdfua ?? wcag ?? { passed: 0, warned: 0, failed: 0 };
-  const profileLabel = pdfua ? 'PDF/UA-1' : 'WCAG 2.x';
+  const profileLabel = profileLabels(report)[pdfua ? 'pdfua' : 'wcag'];
   const passed = counts.passed ?? 0;
   const warned = counts.warned ?? 0;
   const failed = counts.failed ?? 0;

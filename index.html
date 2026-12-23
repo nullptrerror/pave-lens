@@ -88,13 +88,18 @@
               <div class="progress-ring-content" id="complianceRingLabel" aria-hidden="true">0%</div>
             </div>
             <div class="scorecard-details">
-              <div class="scorecard-headline" id="scorecardHeadline">PDF/UA-1 Pass Rate</div>
+              <div class="scorecard-headline" id="scorecardHeadline">PDF/UA Pass Rate</div>
               <div class="scorecard-submeta" id="scorecardSubmeta">0 passed · 0 failed</div>
               <div class="scorecard-profiles" id="scorecardProfiles"></div>
               <details class="scorecard-unchecked" id="scorecardUnchecked" hidden>
                 <summary>Not fully checked</summary>
                 <p>These parts may hold more issues than the list below.</p>
                 <ul id="scorecardUncheckedList"></ul>
+              </details>
+              <details class="scorecard-coverage" id="scorecardCoverage" hidden>
+                <summary>What the WCAG result covers</summary>
+                <p id="scorecardCoverageSummary"></p>
+                <p id="scorecardCoverageByPerson"></p>
               </details>
               <div class="scorecard-exports" role="group" aria-label="Export accessibility report">
                 <button type="button" id="scorecardExportHtmlBtn" class="btn btn-secondary btn-xs" data-export-format="html">Export HTML</button>
@@ -207,6 +212,7 @@
           <div class="bbox-legend" aria-label="Bounding box legend">
             <span><i class="legend-swatch failed" aria-hidden="true"></i>Failed</span>
             <span><i class="legend-swatch warning" aria-hidden="true"></i>Warning</span>
+            <span><i class="legend-swatch unchecked" aria-hidden="true"></i>Not checked</span>
           </div>
 
           <div class="active-selection-info" id="activeSelectionInfo" aria-live="polite">
@@ -224,7 +230,7 @@
               </div>
               <h2 class="hero-title">Pave clear paths through every PDF.</h2>
               <p class="hero-subtitle">
-                Drop a PDF anywhere or open a file to audit PDF/UA-1, Matterhorn Protocol, and WCAG 2.x contrast locally in WebAssembly — zero uploads.
+                Drop a PDF anywhere or open a file to check it for PDF/UA-1 or PDF/UA-2 and WCAG 2.2 locally in WebAssembly — zero uploads.
               </p>
               <div class="hero-actions">
                 <label class="btn btn-primary" for="pdfFileInput">Open Local PDF</label>
@@ -233,8 +239,8 @@
               </div>
               <div class="hero-pillars" aria-label="Engine highlights">
                 <span>100% Client-Side WASM</span>
-                <span>WCAG 2.1/2.2 Contrast</span>
-                <span>ISO 14289-1 / PDF/UA-1</span>
+                <span>WCAG 2.2 Level A and AA</span>
+                <span>PDF/UA-1 and PDF/UA-2</span>
               </div>
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 ## 1. Brand Concept — *Kinetic Keystone*
 
-**PAVE** stands for paving clear, deterministic, accessible paths through documents (`PDF/UA-1`, Matterhorn Protocol, and `WCAG 2.x`).
+**PAVE** stands for paving clear, deterministic, accessible paths through documents (`PDF/UA-1`, `PDF/UA-2`, and `WCAG 2.2`).
 
 The visual identity centers on the **PAVE Kinetic Keystone** (`public/brand/pave-mark.svg`, `<pave-logo>`):
 - **Chamfered Optical Octagon (`pave-frame-ring` + `pave-corner-ticks`):** evokes a precision architectural loupe and document viewfinder.

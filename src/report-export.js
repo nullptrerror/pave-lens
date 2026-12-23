@@ -10,7 +10,10 @@ import { buildStandaloneLogoSvg } from './brand/pave-logo.js';
 import {
   STANDARD_LABELS,
   STATUS_LABELS,
+  STATUS_ORDER,
   computeComplianceScore,
+  describeCoverage,
+  elementName,
   escapeHtml,
   statusClass,
   summarizeProfiles,
@@ -21,82 +24,62 @@ import {
 /** @typedef {import('@nxf/pave-core').ScanReport} ScanReport */
 
 /**
+ * How many findings there are at a place, and the most urgent status among them.
  * @typedef {{
- *   page: number,
  *   failed: number,
+ *   unchecked: number,
  *   warning: number,
  *   total: number,
- *   tone: 'failed' | 'warning' | 'passed'
- * }} PageHealthEntry
+ *   tone: 'failed' | 'unchecked' | 'warning' | 'passed'
+ * }} FindingCounts
  */
 
-/**
- * @typedef {{
- *   pages: PageHealthEntry[],
- *   documentFailed: number,
- *   documentWarning: number
- * }} PageHealthSummary
- */
+/** @returns {FindingCounts} */
+function noFindings() {
+  return { failed: 0, unchecked: 0, warning: 0, total: 0, tone: 'passed' };
+}
 
 /**
- * Aggregates failed and warning occurrence counts for each page (`1..=pages`) and
- * for document-level findings without a page number.
+ * Counts the findings by status for each page (`1..=pages`), and those without a page for the
+ * document.
  * @param {ScanReport | null | undefined} report
- * @returns {PageHealthSummary}
+ * @returns {{ pages: Array<FindingCounts & { page: number }>, document: FindingCounts }}
  */
 export function summarizePageHealth(report) {
   const numPages = Math.max(0, report?.document?.pages ?? 0);
-  /** @type {PageHealthEntry[]} */
-  const pages = Array.from({ length: numPages }, (_, i) => ({
-    page: i + 1,
-    failed: 0,
-    warning: 0,
-    total: 0,
-    tone: 'passed',
-  }));
-  let documentFailed = 0;
-  let documentWarning = 0;
+  const pages = Array.from({ length: numPages }, (_, i) => ({ page: i + 1, ...noFindings() }));
+  const document = noFindings();
 
   for (const issue of report?.issues ?? []) {
     const cls = statusClass(issue);
-    if (cls !== 'failed' && cls !== 'warning') continue;
+    if (cls === 'other') continue;
 
     let counted = false;
-    if (issue.pages && Object.keys(issue.pages).length > 0) {
-      for (const [pageKey, count] of Object.entries(issue.pages)) {
-        const pageNum = Number(pageKey);
-        if (Number.isInteger(pageNum) && pageNum >= 1 && pageNum <= numPages && count > 0) {
-          pages[pageNum - 1][cls] += count;
-          counted = true;
-        }
+    for (const [pageKey, count] of Object.entries(issue.pages ?? {})) {
+      const entry = pages[Number(pageKey) - 1];
+      if (entry && count > 0) {
+        entry[cls] += count;
+        counted = true;
       }
     }
-    if (typeof issue.documentOccurrences === 'number' && issue.documentOccurrences > 0) {
-      if (cls === 'failed') documentFailed += issue.documentOccurrences;
-      else documentWarning += issue.documentOccurrences;
+    if (issue.documentOccurrences > 0) {
+      document[cls] += issue.documentOccurrences;
       counted = true;
     }
-
-    if (!counted && Array.isArray(issue.occurrences)) {
-      for (const occ of issue.occurrences) {
-        const p = occ.pageNumber;
-        if (typeof p === 'number' && Number.isInteger(p) && p >= 1 && p <= numPages) {
-          pages[p - 1][cls] += 1;
-        } else if (cls === 'failed') {
-          documentFailed += 1;
-        } else {
-          documentWarning += 1;
-        }
+    if (!counted) {
+      for (const { pageNumber } of issue.occurrences ?? []) {
+        (pages[pageNumber - 1] ?? document)[cls] += 1;
       }
     }
   }
 
-  for (const entry of pages) {
-    entry.total = entry.failed + entry.warning;
-    entry.tone = entry.failed > 0 ? 'failed' : entry.warning > 0 ? 'warning' : 'passed';
+  for (const entry of [...pages, document]) {
+    entry.total = entry.failed + entry.unchecked + entry.warning;
+    if (entry.failed) entry.tone = 'failed';
+    else if (entry.unchecked) entry.tone = 'unchecked';
+    else if (entry.warning) entry.tone = 'warning';
   }
-
-  return { pages, documentFailed, documentWarning };
+  return { pages, document };
 }
 
 /**
@@ -167,16 +150,27 @@ export function formatIssuePages(issue) {
 }
 
 /**
- * Sorts issues failed-first, then warning, then other, preserving original relative order.
+ * Sorts issues by status, the most urgent first, preserving their original relative order.
  * @param {Issue[]} issues
  * @returns {Issue[]}
  */
 function sortIssues(issues) {
-  const order = { failed: 0, warning: 1, other: 2 };
   return issues
     .map((issue, idx) => ({ issue, idx }))
-    .sort((a, b) => order[statusClass(a.issue)] - order[statusClass(b.issue)] || a.idx - b.idx)
+    .sort((a, b) => STATUS_ORDER[statusClass(a.issue)] - STATUS_ORDER[statusClass(b.issue)] || a.idx - b.idx)
     .map((x) => x.issue);
+}
+
+/**
+ * What the first occurrence that says something is about: its context, or its structure element.
+ * @param {Issue} issue
+ * @returns {string}
+ */
+function sampleContext(issue) {
+  const occurrences = issue.occurrences ?? [];
+  const withContext = occurrences.find((occurrence) => occurrence.context);
+  if (withContext) return withContext.context ?? '';
+  return elementName(occurrences.find((occurrence) => occurrence.element) ?? {});
 }
 
 /**
@@ -200,7 +194,6 @@ export function buildCsvReport(report) {
       .map((s) => STANDARD_LABELS[s] ?? s)
       .join('; ');
     const count = issue.occurrenceCount ?? issue.occurrences?.length ?? 0;
-    const sampleContext = issue.occurrences?.find((o) => o.context)?.context ?? '';
     return [
       issue.id,
       issue.status,
@@ -208,7 +201,7 @@ export function buildCsvReport(report) {
       issue.caption ?? '',
       count,
       formatIssuePages(issue),
-      sampleContext,
+      sampleContext(issue),
       (issue.references ?? []).join('; '),
     ]
       .map(escapeCsvCell)
@@ -246,7 +239,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
   const profileCardsHtml = profiles
     .map(
       (p) =>
-        `<div class="profile-card tone-${p.failed ? 'failed' : p.warned ? 'warning' : 'passed'}">
+        `<div class="profile-card ${p.badgeClass.replace('badge', 'tone')}">
           <div class="profile-label">${escapeHtml(p.label)}</div>
           <div class="profile-value">${escapeHtml(p.text)}</div>
         </div>`,
@@ -262,6 +255,15 @@ export function buildStandaloneHtmlReport(report, options = {}) {
       <ul>${unchecked.map((part) => `<li>${escapeHtml(part)}</li>`).join('')}</ul>
     </section>`;
 
+  const coverage = describeCoverage(report);
+  const coverageHtml = coverage
+    ? `<section class="coverage" aria-labelledby="coverage-heading">
+      <h2 id="coverage-heading">What the WCAG result covers</h2>
+      <p>${escapeHtml(coverage.summary)} A person has to judge the rest.</p>
+      ${coverage.byPerson ? `<p>Nothing was checked for these criteria: ${escapeHtml(coverage.byPerson)}.</p>` : ''}
+    </section>`
+    : '';
+
   const rowsHtml =
     sortedIssues.length === 0
       ? `<tr><td colspan="6" class="empty-row">${score.complete ? 'No accessibility issues found. All checks passed.' : 'No accessibility issues found in the parts that were checked.'}</td></tr>`
@@ -272,7 +274,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
             const standards = (issue.standards ?? [])
               .map((s) => STANDARD_LABELS[s] ?? s)
               .join(', ');
-            const sampleContext = issue.occurrences?.find((o) => o.context)?.context ?? '';
+            const context = sampleContext(issue);
             const references = (issue.references ?? []).join('; ');
             return `<tr>
               <th scope="row"><code>${escapeHtml(issue.id)}</code></th>
@@ -282,7 +284,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
               <td>${escapeHtml(formatIssuePages(issue))}</td>
               <td>
                 <div>${escapeHtml(issue.caption ?? '')}</div>
-                ${sampleContext ? `<div class="ctx">${escapeHtml(sampleContext)}</div>` : ''}
+                ${context ? `<div class="ctx">${escapeHtml(context)}</div>` : ''}
                 ${references ? `<div class="ctx">${escapeHtml(references)}</div>` : ''}
               </td>
             </tr>`;
@@ -389,6 +391,8 @@ export function buildStandaloneHtmlReport(report, options = {}) {
     .unchecked { padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid; }
     .unchecked h2 { margin: 0; font-size: 1rem; }
     .unchecked p, .unchecked ul { margin: 0.35rem 0 0; font-size: 0.88rem; }
+    .coverage h2 { margin: 0; font-size: 1rem; }
+    .coverage p { margin: 0.35rem 0 0; font-size: 0.88rem; }
     .table-wrapper {
       overflow: auto;
       max-inline-size: 100%;
@@ -445,7 +449,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
     }
     .pill-failed { background: rgba(239, 68, 68, 0.18); color: #b91c1c; }
     .pill-warning { background: rgba(245, 158, 11, 0.2); color: #92400e; }
-    .pill-other { background: var(--surface-alt); }
+    .pill-unchecked, .pill-other { background: var(--surface-alt); }
     @media (prefers-color-scheme: dark) {
       .pill-failed { color: #fca5a5; }
       .pill-warning { color: #fcd34d; }
@@ -489,6 +493,7 @@ export function buildStandaloneHtmlReport(report, options = {}) {
     <section class="profiles-grid" aria-label="Standards summary">
       ${profileCardsHtml}
     </section>
+    ${coverageHtml}
     <div tabindex="0" role="region" aria-labelledby="findings-table-caption" class="table-wrapper">
       <table>
         <caption id="findings-table-caption">Accessibility Findings (${sortedIssues.length} rule${sortedIssues.length === 1 ? '' : 's'})</caption>

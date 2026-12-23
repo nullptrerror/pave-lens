@@ -195,6 +195,7 @@ body {
 }
 .badge-idle { background: #475569; color: #e2e8f0; }
 .badge-failed { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
+.badge-unchecked, .badge-other { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid #94a3b8; }
 .badge-warning { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid #f59e0b; }
 .badge-passed { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid #10b981; }
 .badge-pave { background: rgba(249, 115, 22, 0.25); color: #fdba74; border: 1px solid #f97316; }
@@ -297,6 +298,7 @@ body {
 }
 .issue-card.status-failed { border-left: 3px solid #ef4444; }
 .issue-card.status-warning { border-left: 3px solid #f59e0b; }
+.issue-card.status-unchecked { border-left: 3px solid #94a3b8; }
 
 .issue-header {
   display: flex;
@@ -327,6 +329,10 @@ body {
   border-radius: 9999px;
   background: rgba(239, 68, 68, 0.25);
   color: #fca5a5;
+}
+.issue-count.status-unchecked {
+  background: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
 }
 .issue-count.status-warning {
   background: rgba(245, 158, 11, 0.25);
@@ -501,6 +507,7 @@ body {
 .bbox-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
 .legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 2px solid; }
 .legend-swatch.failed { background: rgba(239, 68, 68, 0.3); border-color: #ef4444; }
+.legend-swatch.unchecked { background: rgba(148, 163, 184, 0.2); border-color: #94a3b8; }
 .legend-swatch.warning { background: rgba(245, 158, 11, 0.3); border-color: #f59e0b; }
 
 .status-badge {
@@ -515,7 +522,7 @@ body {
 }
 .status-badge.status-failed { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
 .status-badge.status-warning { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid #f59e0b; }
-.status-badge.status-other { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid #94a3b8; }
+.status-badge.status-unchecked, .status-badge.status-other { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid #94a3b8; }
 
 .standard-chip {
   display: inline-block;
@@ -553,7 +560,7 @@ body {
 }
 .issue-section-heading.status-failed { color: #fca5a5; }
 .issue-section-heading.status-warning { color: #fcd34d; }
-.issue-section-heading.status-other { color: var(--text-secondary); }
+.issue-section-heading.status-unchecked, .issue-section-heading.status-other { color: var(--text-secondary); }
 
 .viewer-container {
   flex: 1;
@@ -684,6 +691,7 @@ body {
   fill: rgba(245, 158, 11, 0.45);
   stroke: #fbbf24;
 }
+.violation-bbox.unchecked,
 .violation-bbox.other {
   fill: rgba(148, 163, 184, 0.2);
   stroke: #94a3b8;
@@ -1606,17 +1614,23 @@ progress.progress-ring[data-tone="failed"] {
   margin-top: 0.15rem;
 }
 
-.scorecard-unchecked {
+.scorecard-unchecked,
+.scorecard-coverage {
   font-size: 0.72rem;
+}
+
+.scorecard-unchecked {
   color: #fcd34d;
 }
 
-.scorecard-unchecked summary {
+.scorecard-unchecked summary,
+.scorecard-coverage summary {
   cursor: pointer;
   font-weight: 700;
 }
 
 .scorecard-unchecked p,
+.scorecard-coverage p,
 .scorecard-unchecked ul {
   margin: 0.25rem 0 0;
   color: var(--text-secondary);
@@ -1844,6 +1858,10 @@ progress.progress-ring[data-tone="failed"] {
 
 .page-health-chip.tone-warning .page-chip-dot {
   background: #f59e0b;
+}
+
+.page-health-chip.tone-unchecked .page-chip-dot {
+  background: #94a3b8;
 }
 
 .page-health-chip.tone-failed .page-chip-dot {

@@ -2,7 +2,7 @@
   "name": "pave-lens",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser viewer for PAVE PDF/UA-1 and WCAG 2.x accessibility reports",
+  "description": "Browser viewer for PAVE PDF/UA and WCAG 2.2 accessibility reports",
   "homepage": "https://pave.nxf.ai",
   "repository": {
     "type": "git",
