@@ -11,6 +11,7 @@ import {
   isBoxInScope,
   issueVisible,
   occurrenceDetail,
+  occurrencePlace,
   nextOccurrenceIndex,
   sameGroup,
   statusClass,
@@ -182,7 +183,7 @@ test('a partly checked document never scores 100% or passes a profile', () => {
   assert.equal(pdfua.badgeClass, 'badge-warning');
 });
 
-test('occurrenceDetail names what a finding without a box is about', () => {
+test('occurrenceDetail names what a finding is about', () => {
   const detail = (/** @type {string | undefined} */ context) => occurrenceDetail({ context });
   assert.equal(detail('Structure element Document/Table[2]/TR[5]'), 'Table[2]/TR[5]');
   assert.equal(detail('Structure element Document/P[7]'), 'Document/P[7]');
@@ -194,10 +195,17 @@ test('occurrenceDetail names what a finding without a box is about', () => {
   );
 });
 
-test('occurrenceDetail is empty when the box or the contrast ratio says enough', () => {
+test('occurrencePlace tells the page, the detail, and the box', () => {
   const bounds = { left: 0, bottom: 0, right: 10, top: 10 };
+  const context = 'Font Helvetica';
+  assert.equal(occurrencePlace({ pageNumber: 3, bounds, context }), 'Page 3 · Font Helvetica · [0.0, 0.0, 10.0, 10.0]');
+  assert.equal(occurrencePlace({ pageNumber: 3, bounds }), 'Page 3 · [0.0, 0.0, 10.0, 10.0]');
+  assert.equal(occurrencePlace({ context: 'The title is "a.docx"' }), 'Document level · The title is "a.docx"');
+  assert.equal(occurrencePlace({}), 'Document level');
+});
+
+test('occurrenceDetail is empty when there is nothing more to say than the contrast ratio', () => {
   assert.equal(occurrenceDetail({}), '');
-  assert.equal(occurrenceDetail({ context: 'Structure element P', bounds }), '');
   assert.equal(
     occurrenceDetail({ context: 'Contrast ratio 3.75:1 (minimum 4.5:1 for normal text, 9.0 pt)' }),
     '',

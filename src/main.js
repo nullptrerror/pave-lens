@@ -26,6 +26,7 @@ import {
   issueVisible,
   nextOccurrenceIndex,
   occurrenceDetail,
+  occurrencePlace,
   sameGroup,
   statusClass,
   summarizeProfiles,
@@ -617,7 +618,7 @@ function updateSelectionInfo() {
   const occurrences = issue.occurrences ?? [];
   const occ = occIdx != null ? occurrences[occIdx] : null;
   const position = occ
-    ? `Occurrence ${occIdx + 1} of ${occurrences.length} · ${occ.pageNumber ? `Page ${occ.pageNumber}` : 'Document level'}${occ.bounds ? ` · ${formatBounds(occ.bounds)}` : occ.context ? ` · ${occ.context}` : ''}`
+    ? `Occurrence ${occIdx + 1} of ${occurrences.length} · ${occurrencePlace(occ)}`
     : `${issue.occurrenceCount ?? occurrences.length} findings at ${occurrences.length} locations`;
 
   info.innerHTML = `
