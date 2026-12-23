@@ -4,7 +4,7 @@
 /**
  * Dedicated ES module Web Worker for `@nxf/pave-core` WebAssembly execution.
  *
- * Offloads heavy PDF parsing, ISO 14289-1 / WCAG 2.x accessibility scanning, and
+ * Offloads heavy PDF parsing, PDF/UA / WCAG 2.2 accessibility scanning, and
  * geometric page-leaf extraction off the main UI thread so the viewer and its
  * animated brand logo stay smooth at 60 FPS even on multi-hundred-page PDFs.
  */

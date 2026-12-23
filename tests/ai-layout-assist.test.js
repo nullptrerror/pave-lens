@@ -121,6 +121,7 @@ test('buildHybridInputTensor packs RGB + 12 leaf channels into normalized NCHW F
       cropBox: [0, 0, 100, 100],
       rotation: 0,
       leafCount: 1,
+      leavesLeftOut: 0,
       leaves: [{ k: 0, b: [0, 0, 100, 100], ar: 0, c: [0, 0, 0], fs: 12 }],
     },
     lb,

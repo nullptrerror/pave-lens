@@ -1,0 +1,140 @@
+// Copyright 2026 Matias Miranda Noriega (NullPtrError)
+// SPDX-License-Identifier: MPL-2.0
+
+// Opens the built viewer in Chrome, scans its two samples with the real engine, and checks what it
+// shows.
+//
+//   npm run build && node tests/viewer-in-chrome.mjs [chrome]
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const chrome = process.argv[2] ?? 'google-chrome';
+const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+const profile = mkdtempSync(join(tmpdir(), 'pave-lens-'));
+
+const TYPES = /** @type {Record<string, string>} */ ({
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.wasm': 'application/wasm',
+  '.pdf': 'application/pdf',
+  '.svg': 'image/svg+xml',
+});
+
+/** A page around the viewer that uses it like a person, and sends what it sees to this program. */
+const PAGE = `<!doctype html><title>Test</title>
+<iframe src="/index.html" style="width: 1400px; height: 1000px"></iframe>
+<script type="module">
+const send = (results) => fetch('/results', { method: 'POST', body: JSON.stringify(results) });
+const frame = document.querySelector('iframe');
+const errors = [];
+const until = async (condition) => {
+  for (let i = 0; !condition(); i++) {
+    if (i === 200) throw new Error('The viewer still shows: ' + status());
+    await new Promise((done) => setTimeout(done, 100));
+  }
+};
+const element = (id) => frame.contentDocument.getElementById(id);
+const status = () => element('statusSummary')?.innerText ?? 'nothing';
+const scan = async (button, isDone) => {
+  element(button).click();
+  const boxes = () => frame.contentDocument.querySelectorAll('.violation-bbox').length;
+  await until(() => / in /.test(status()) && isDone(status(), boxes()));
+  return {
+    status: status(),
+    coverage: element('scorecardCoverageSummary').textContent,
+    findings: [...frame.contentDocument.querySelectorAll('.issue-card')].map((card) => card.innerText),
+    boxes: boxes(),
+  };
+};
+try {
+  await until(() => frame.contentDocument?.readyState === 'complete' && /ready/i.test(status()));
+  frame.contentWindow.console.error = (...parts) => errors.push(parts.join(' '));
+  frame.contentWindow.addEventListener('error', (event) => errors.push(event.message));
+  const clean = await scan('loadCleanSampleBtn', (text) => !/failed/.test(text));
+  const issue = await scan('loadIssueSampleBtn', (text, boxes) => /failed/.test(text) && boxes > 0);
+  await send({ clean, issue, errors });
+} catch (error) {
+  await send({ failure: String(error), errors });
+}
+</script>`;
+
+/** @returns {Promise<any>} */
+function results() {
+  return new Promise((done, fail) => {
+    const end = (/** @type {(value: any) => void} */ settle, /** @type {any} */ value) => {
+      clearTimeout(timer);
+      server.close();
+      server.closeAllConnections();
+      settle(value);
+    };
+    const timer = setTimeout(() => end(fail, new Error('Chrome sent no results')), 90_000);
+    const server = createServer((request, response) => {
+      const { pathname } = new URL(request.url, 'http://localhost');
+      if (pathname === '/results') {
+        let text = '';
+        request.on('data', (part) => { text += part; });
+        request.on('end', () => {
+          response.end();
+          end(done, JSON.parse(text));
+        });
+        return;
+      }
+      const file = join(dist, normalize(pathname));
+      const isFile = extname(file) in TYPES && existsSync(file);
+      // As in public/_headers
+      response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+      response.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+      response.setHeader('Content-Type', isFile ? TYPES[extname(file)] : 'text/html');
+      response.statusCode = isFile || pathname === '/' ? 200 : 404;
+      response.end(isFile ? readFileSync(file) : pathname === '/' ? PAGE : '');
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+      const options = ['--headless=new', '--no-first-run', '--disable-gpu', '--remote-debugging-port=0'];
+      const address = `http://127.0.0.1:${port}/`;
+      const browser = spawn(chrome, [...options, `--user-data-dir=${profile}`, address], { stdio: 'ignore' });
+      browser.on('error', (error) => end(fail, error));
+    });
+  });
+}
+
+/** Ends Chrome. Its first process is not always the one that goes on, so it is asked to. */
+async function closeChrome() {
+  const file = join(profile, 'DevToolsActivePort');
+  if (!existsSync(file)) return;
+  const [port, path] = readFileSync(file, 'utf8').split('\n');
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+  socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+  await new Promise((done) => { socket.onclose = done; });
+}
+
+try {
+  const { clean, issue, errors, failure } = await results();
+  assert.deepEqual({ errors, failure }, { errors: [], failure: undefined });
+  assert.match(clean.status, /PDF\/UA-1: passed\s+WCAG 2\.2 AA: passed\s+Quality: passed\s+1 page in /);
+  assert.match(clean.coverage, /^Rules looked at \d+ of 55 criteria/);
+  assert.equal(clean.findings.length, 0);
+  assert.match(issue.status, /PDF\/UA-1: 1 failed\s+WCAG 2\.2 AA: 1 failed/);
+  assert.match(issue.findings.join('\n'), /figure-alt\/missing/);
+  assert.equal(issue.boxes, 1);
+  console.log('The viewer shows both samples as expected.');
+} finally {
+  await closeChrome();
+  // It can write to its profile for a moment longer.
+  for (let i = 0; existsSync(profile) && i < 20; i++) {
+    await new Promise((done) => setTimeout(done, 250));
+    try {
+      rmSync(profile, { recursive: true, force: true });
+    } catch {
+      // Once more
+    }
+  }
+}

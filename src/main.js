@@ -18,15 +18,20 @@ import {
 import {
   STANDARD_LABELS,
   STATUS_LABELS,
+  STATUS_ORDER,
   computeComplianceScore,
   countFindingsByStatus,
+  describeCoverage,
+  elementName,
   escapeHtml,
   formatBounds,
   isBoxInScope,
   issueVisible,
   nextOccurrenceIndex,
+  occurrenceBoxes,
   occurrenceDetail,
   occurrencePlace,
+  plural,
   sameGroup,
   statusClass,
   summarizeProfiles,
@@ -50,6 +55,7 @@ import {
 
 registerPaveLogoElement();
 
+/** @typedef {import('@nxf/pave-core').Bounds} Bounds */
 /** @typedef {import('@nxf/pave-core').Issue} Issue */
 /** @typedef {import('@nxf/pave-core').Occurrence} Occurrence */
 /** @typedef {import('@nxf/pave-core').ScanReport} ScanReport */
@@ -237,15 +243,23 @@ async function loadAndScanPdf(bytes, fileName) {
     await renderAllPages();
     if (scanSeq !== activeScanSeq) return;
     updateAiControlsState();
-    const counts = countFindingsByStatus(currentReport);
-    const allClear = counts.warning === 0 && uncheckedParts(currentReport).length === 0;
-    setAppLogoState(counts.failed > 0 ? 'error' : allClear ? 'success' : 'warning');
+    showReportState(currentReport);
   } catch (err) {
     if (scanSeq !== activeScanSeq) return;
     console.error('PDF.js render error:', err);
     setAppLogoState('error');
     setStatusMessage(`PDF render error: ${err instanceof Error ? err.message : String(err)}`, 'badge-failed');
   }
+}
+
+/**
+ * Shows with the logo if the report has failures, only warnings or unchecked parts, or neither.
+ * @param {ScanReport} report
+ */
+function showReportState(report) {
+  const counts = countFindingsByStatus(report);
+  const allClear = counts.warning === 0 && uncheckedParts(report).length === 0;
+  setAppLogoState(counts.failed > 0 ? 'error' : allClear ? 'success' : 'warning');
 }
 
 /**
@@ -365,6 +379,19 @@ function updateComplianceScorecard(report, durationMs) {
       .map((part) => `<li>${escapeHtml(part)}</li>`)
       .join('');
   }
+
+  const coverageEl = document.getElementById('scorecardCoverage');
+  const coverage = describeCoverage(report);
+  if (coverageEl) coverageEl.hidden = !coverage;
+  if (coverage) {
+    const summaryEl = document.getElementById('scorecardCoverageSummary');
+    if (summaryEl) summaryEl.textContent = `${coverage.summary} A person has to judge the rest.`;
+    const byPersonEl = document.getElementById('scorecardCoverageByPerson');
+    if (byPersonEl) {
+      byPersonEl.hidden = !coverage.byPerson;
+      byPersonEl.textContent = `Nothing was checked for these criteria: ${coverage.byPerson}.`;
+    }
+  }
 }
 
 /**
@@ -389,18 +416,13 @@ function renderPageHealthStrip(report) {
   label.textContent = 'Pages:';
   strip.appendChild(label);
 
-  if (summary.documentFailed > 0 || summary.documentWarning > 0) {
-    const docTone = summary.documentFailed > 0 ? 'failed' : 'warning';
-    const docTotal = summary.documentFailed + summary.documentWarning;
+  if (summary.document.total > 0) {
     const docBtn = document.createElement('button');
     docBtn.type = 'button';
-    docBtn.className = `page-health-chip tone-${docTone}`;
+    docBtn.className = `page-health-chip tone-${summary.document.tone}`;
     docBtn.dataset.pageTarget = 'doc';
-    docBtn.setAttribute(
-      'aria-label',
-      `Document-level findings: ${summary.documentFailed} failed, ${summary.documentWarning} warnings`,
-    );
-    docBtn.innerHTML = `<i class="page-chip-dot" aria-hidden="true"></i>Doc <span class="page-chip-count">${docTotal}</span>`;
+    docBtn.setAttribute('aria-label', `Document-level findings: ${countsText(summary.document)}`);
+    docBtn.innerHTML = `<i class="page-chip-dot" aria-hidden="true"></i>Doc <span class="page-chip-count">${summary.document.total}</span>`;
     docBtn.addEventListener('click', () => {
       const docIssue = currentReport?.issues?.find(
         (iss) =>
@@ -420,10 +442,7 @@ function renderPageHealthStrip(report) {
     btn.type = 'button';
     btn.className = `page-health-chip tone-${entry.tone}`;
     btn.dataset.pageTarget = String(entry.page);
-    const desc =
-      entry.total === 0
-        ? `Page ${entry.page}: passed`
-        : `Page ${entry.page}: ${entry.failed} failed, ${entry.warning} warnings`;
+    const desc = `Page ${entry.page}: ${countsText(entry)}`;
     btn.setAttribute('aria-label', desc);
     btn.title = desc;
     btn.innerHTML = `<i class="page-chip-dot" aria-hidden="true"></i>P.${entry.page}${entry.total > 0 ? ` <span class="page-chip-count">${entry.total}</span>` : ''}`;
@@ -435,6 +454,19 @@ function renderPageHealthStrip(report) {
     });
     strip.appendChild(btn);
   }
+}
+
+/**
+ * Says how many findings of each status there are, for example `2 failed, 1 warning`.
+ * @param {{ failed: number, unchecked: number, warning: number }} counts
+ * @returns {string}
+ */
+function countsText({ failed, unchecked, warning }) {
+  const parts = [];
+  if (failed) parts.push(`${failed} failed`);
+  if (unchecked) parts.push(`${unchecked} not checked`);
+  if (warning) parts.push(plural(warning, 'warning'));
+  return parts.join(', ') || 'passed';
 }
 
 /** @param {string | null} target */
@@ -522,10 +554,9 @@ function renderPageBoundingBoxes(svg, pageNum, viewport) {
   currentReport.issues.forEach((issue, issueIdx) => {
     if (!issue.occurrences || !issueVisible(issue, statusFilter, issueFilterText)) return;
     issue.occurrences.forEach((occ, occIdx) => {
-      if (occ.pageNumber !== pageNum || !occ.bounds || !isBoxInScope(bboxScope, selection, issue, occIdx)) {
-        return;
-      }
-      const { left, bottom, right, top } = occ.bounds;
+      const place = occurrenceBoxes(occ).find((box) => box.pageNumber === pageNum);
+      if (!place || !isBoxInScope(bboxScope, selection, issue, occIdx)) return;
+      const { left, bottom, right, top } = place.bounds;
       const [x1, y1] = viewport.convertToViewportPoint(left, top);
       const [x2, y2] = viewport.convertToViewportPoint(right, bottom);
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -539,13 +570,13 @@ function renderPageBoundingBoxes(svg, pageNum, viewport) {
       if (selected && selection.occIdx === occIdx) classes.push('highlighted');
       else if (selection && sameGroup(selection.issue, issue)) classes.push('in-selection');
       rect.setAttribute('class', classes.join(' '));
-      rect.id = `box-${issueIdx}-${occIdx}`;
+      if (occ.pageNumber === pageNum) rect.id = `box-${issueIdx}-${occIdx}`;
 
       const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
       title.textContent = `${STATUS_LABELS[statusClass(issue)] ?? issue.status}: ${issue.id}`;
       rect.appendChild(title);
 
-      rect.addEventListener('mouseenter', (e) => showTooltip(e, issue, occ));
+      rect.addEventListener('mouseenter', (e) => showTooltip(e, issue, occ, place));
       rect.addEventListener('mousemove', positionTooltip);
       rect.addEventListener('mouseleave', hideTooltip);
       rect.addEventListener('click', (e) => {
@@ -610,7 +641,7 @@ function updateSelectionInfo() {
   if (!selection) {
     info.innerHTML =
       bboxScope === 'all'
-        ? 'Click a finding or bounding box to select it. <span class="hint">Red = failed, amber = warning.</span>'
+        ? 'Click a finding or bounding box to select it. <span class="hint">Red = failed, amber = warning, grey = not checked.</span>'
         : `Select a finding in the list or click a box to show ${bboxScope === 'issue' ? 'its boxes' : 'one box'}.`;
     return;
   }
@@ -663,8 +694,9 @@ function markSelectedCard() {
  * @param {MouseEvent} e
  * @param {Issue} issue
  * @param {Occurrence} occ
+ * @param {{ pageNumber: number, bounds: Bounds }} place The box under the pointer
  */
-function showTooltip(e, issue, occ) {
+function showTooltip(e, issue, occ, place) {
   if (!tooltip) return;
   tooltip.hidden = false;
   const contrast = parseContrastContext(occ.context);
@@ -675,8 +707,9 @@ function showTooltip(e, issue, occ) {
     </div>
     <div style="margin-bottom:4px;">${escapeHtml(issue.caption || '')}</div>
     ${contrast ? `<div style="margin-bottom:4px;"><span class="contrast-pill level-${contrast.level.toLowerCase()}">${escapeHtml(contrast.ratio)} · WCAG ${contrast.level}${contrast.sizePt ? ` (${escapeHtml(contrast.sizePt)})` : ''}</span></div>` : ''}
-    <div style="color:#94a3b8;font-size:0.7rem;">Page ${occ.pageNumber ?? 'Doc'} | Bounds: ${escapeHtml(formatBounds(occ.bounds))}</div>
+    <div style="color:#94a3b8;font-size:0.7rem;">Page ${place.pageNumber} | Bounds: ${escapeHtml(formatBounds(place.bounds))}</div>
     ${occ.context ? `<div style="color:#cbd5e1;margin-top:4px;font-style:italic;">${escapeHtml(occ.context)}</div>` : ''}
+    ${occ.element ? `<div style="color:#94a3b8;margin-top:4px;overflow-wrap:anywhere;">${escapeHtml(elementName(occ))}</div>` : ''}
   `;
   positionTooltip(e);
 }
@@ -713,11 +746,13 @@ function renderIssueList(report) {
     return;
   }
 
-  const order = { failed: 0, warning: 1, other: 2 };
   const indexed = report.issues
     .map((issue, index) => ({ issue, index }))
     .filter(({ issue }) => issueVisible(issue, statusFilter, issueFilterText))
-    .sort((a, b) => order[statusClass(a.issue)] - order[statusClass(b.issue)] || a.index - b.index);
+    .sort(
+      (a, b) =>
+        STATUS_ORDER[statusClass(a.issue)] - STATUS_ORDER[statusClass(b.issue)] || a.index - b.index,
+    );
 
   if (!indexed.length) {
     container.innerHTML = '<div class="empty-state">No findings match the active filters.</div>';
@@ -737,7 +772,7 @@ function renderIssueList(report) {
       );
       const heading = document.createElement('div');
       heading.className = `issue-section-heading status-${cls}`;
-      heading.textContent = `${cls === 'failed' ? 'Failed' : cls === 'warning' ? 'Warnings' : 'Other'} · ${group.length} rules · ${findings} findings`;
+      heading.textContent = `${cls === 'warning' ? 'Warnings' : (STATUS_LABELS[cls] ?? 'Other')} · ${plural(group.length, 'rule')} · ${plural(findings, 'finding')}`;
       container.appendChild(heading);
     }
 
@@ -771,15 +806,7 @@ function renderIssueList(report) {
           const detail = occurrenceDetail(occ);
           pill.textContent = detail ? `${locText} · ${detail}` : locText;
         }
-        pill.title = occ.context
-          ? occ.bounds
-            ? `${occ.context} · ${formatBounds(occ.bounds)}`
-            : occ.context
-          : occ.bounds
-            ? `Show box: ${formatBounds(occ.bounds)}`
-            : occ.pageNumber
-              ? 'Page-level finding'
-              : 'Document-level finding';
+        pill.title = occurrencePlace(occ);
         pill.addEventListener('click', (e) => {
           e.stopPropagation();
           selectOccurrence(issue, idx);
@@ -891,7 +918,7 @@ function openInspectModal(issue, occ) {
   const badgeEl = document.getElementById('modalRuleBadge');
   if (badgeEl) {
     badgeEl.textContent = STATUS_LABELS[statusClass(issue)] ?? issue.status;
-    badgeEl.className = `badge ${issue.status === 'warning' ? 'badge-warning' : 'badge-failed'}`;
+    badgeEl.className = `badge badge-${statusClass(issue)}`;
   }
   const pageEl = document.getElementById('modalPageNum');
   if (pageEl) pageEl.textContent = String(occ.pageNumber ?? 'Doc');
@@ -904,7 +931,10 @@ function openInspectModal(issue, occ) {
     sizeEl.textContent = `${w.toFixed(1)} × ${h.toFixed(1)} pt`;
   }
   const captionEl = document.getElementById('modalCaption');
-  if (captionEl) captionEl.textContent = issue.caption || 'Accessibility finding';
+  if (captionEl) {
+    const details = [issue.caption || 'Accessibility finding', occ.context, elementName(occ)];
+    captionEl.textContent = details.filter(Boolean).join(' · ');
+  }
 
   if (!inspectDialog.open) {
     inspectDialog.showModal();
@@ -1789,8 +1819,7 @@ async function runAiLayoutOnCurrentPdf() {
     aiRunning = false;
     updateAiControlsState();
     if (currentReport) {
-      const counts = countFindingsByStatus(currentReport);
-      setAppLogoState(counts.failed > 0 ? 'error' : counts.warning > 0 ? 'warning' : 'success');
+      showReportState(currentReport);
     } else {
       setAppLogoState('idle');
     }

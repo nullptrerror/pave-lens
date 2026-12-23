@@ -72,3 +72,6 @@ jobs:
           test -f dist/licenses/pdfjs/LICENSE_FOXIT
           test -f dist/licenses/pdfjs/LICENSE_LIBERATION
           ls dist/assets/pave_wasm_bg-*.wasm
+
+      - name: Scan the samples in Chrome
+        run: node tests/viewer-in-chrome.mjs

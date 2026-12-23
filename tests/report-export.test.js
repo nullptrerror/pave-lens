@@ -11,8 +11,9 @@ import {
   parseContrastContext,
   summarizePageHealth,
 } from '../src/report-export.js';
+import { partialReport } from './partial.js';
 
-const sampleReport = {
+const sampleReport = partialReport({
   document: { fileName: 'demo<script>.pdf', pages: 3 },
   scan: { durationSeconds: 0.0425 },
   results: {
@@ -50,20 +51,34 @@ const sampleReport = {
       ],
     },
   ],
-};
+});
 
-test('summarizePageHealth aggregates failed, warning, clean, and document-level counts', () => {
+test('summarizePageHealth counts by status for each page and for the document', () => {
   const summary = summarizePageHealth(sampleReport);
   assert.equal(summary.pages.length, 3);
-  assert.deepEqual(summary.pages[0], { page: 1, failed: 1, warning: 0, total: 1, tone: 'failed' });
-  assert.deepEqual(summary.pages[1], { page: 2, failed: 0, warning: 1, total: 1, tone: 'warning' });
-  assert.deepEqual(summary.pages[2], { page: 3, failed: 0, warning: 0, total: 0, tone: 'passed' });
-  assert.equal(summary.documentFailed, 1);
-  assert.equal(summary.documentWarning, 0);
+  assert.deepEqual(summary.pages[0], { page: 1, failed: 1, unchecked: 0, warning: 0, total: 1, tone: 'failed' });
+  assert.deepEqual(summary.pages[1], { page: 2, failed: 0, unchecked: 0, warning: 1, total: 1, tone: 'warning' });
+  assert.deepEqual(summary.pages[2], { page: 3, failed: 0, unchecked: 0, warning: 0, total: 0, tone: 'passed' });
+  assert.deepEqual(summary.document, { failed: 1, unchecked: 0, warning: 0, total: 1, tone: 'failed' });
+});
+
+test('summarizePageHealth does not call a page clean that was not fully checked', () => {
+  const summary = summarizePageHealth(
+    partialReport({
+      document: { fileName: 'a.pdf', pages: 2 },
+      issues: [
+        { id: 'page-content/not-checked', status: 'not-checked', pages: { 2: 1 }, occurrences: [{ pageNumber: 2 }] },
+        { id: 'page-tree/not-checked', status: 'not-checked', documentOccurrences: 1, occurrences: [{}] },
+      ],
+    }),
+  );
+  assert.equal(summary.pages[0].tone, 'passed');
+  assert.deepEqual(summary.pages[1], { page: 2, failed: 0, unchecked: 1, warning: 0, total: 1, tone: 'unchecked' });
+  assert.deepEqual(summary.document, { failed: 0, unchecked: 1, warning: 0, total: 1, tone: 'unchecked' });
 });
 
 test('summarizePageHealth falls back to occurrences when pages map is absent', () => {
-  const summary = summarizePageHealth({
+  const summary = summarizePageHealth(partialReport({
     document: { fileName: 'occ.pdf', pages: 2 },
     issues: [
       {
@@ -72,11 +87,11 @@ test('summarizePageHealth falls back to occurrences when pages map is absent', (
         occurrences: [{ pageNumber: 2 }, { pageNumber: 2 }, {}],
       },
     ],
-  });
+  }));
   assert.equal(summary.pages[0].tone, 'passed');
   assert.equal(summary.pages[1].failed, 2);
   assert.equal(summary.pages[1].tone, 'failed');
-  assert.equal(summary.documentFailed, 1);
+  assert.equal(summary.document.failed, 1);
 });
 
 test('parseContrastContext extracts AA failure and AAA warning ratios', () => {
@@ -132,11 +147,11 @@ test('buildStandaloneHtmlReport escapes untrusted text and emits accessible dark
 
 test('buildStandaloneHtmlReport handles clean zero-issue reports', () => {
   const html = buildStandaloneHtmlReport(
-    {
+    partialReport({
       document: { fileName: 'clean.pdf', pages: 1 },
       results: { pdfua: { status: 'passed', counts: { passed: 12, warned: 0, failed: 0 } } },
       issues: [],
-    },
+    }),
     { generatedAt: '2026-12-20T07:00:00Z' },
   );
   assert.ok(html.includes('100% PDF/UA-1'));
@@ -145,16 +160,56 @@ test('buildStandaloneHtmlReport handles clean zero-issue reports', () => {
 
 test('buildStandaloneHtmlReport says when a document was not fully checked', () => {
   const html = buildStandaloneHtmlReport(
-    {
+    partialReport({
       document: { fileName: 'damaged.pdf', pages: 4 },
       scan: { engineCompleted: false, errors: ['Page 3: <b>stream</b> ends early'] },
-      results: { pdfua: { status: 'passed', counts: { passed: 12, warned: 0, failed: 0 } } },
+      results: { pdfua: { status: 'not-checked', counts: { passed: 12, warned: 0, failed: 0, notChecked: 1 } } },
       issues: [],
-    },
+    }),
     { generatedAt: '2026-12-20T07:00:00Z' },
   );
   assert.ok(html.includes('Not fully checked'));
   assert.ok(html.includes('Page 3: &lt;b&gt;stream&lt;/b&gt; ends early'));
   assert.ok(!html.includes('100% PDF/UA-1'));
   assert.ok(!html.includes('All checks passed'));
+});
+
+test('exports name the element of a finding without context, and put unchecked parts after failures', () => {
+  const report = partialReport({
+    document: { fileName: 'a.pdf', pages: 2 },
+    issues: [
+      { id: 'table/no-headers', status: 'warning', occurrences: [{ pageNumber: 1 }] },
+      { id: 'page-content/not-checked', status: 'not-checked', occurrences: [{ pageNumber: 2 }] },
+      {
+        id: 'figure-alt/missing',
+        status: 'failed',
+        occurrences: [{ pageNumber: 1, element: { path: 'Document/Figure', objectNumber: 12 } }],
+      },
+    ],
+  });
+  const lines = buildCsvReport(report).trim().split('\r\n');
+  assert.deepEqual(
+    lines.slice(1).map((line) => line.split(',')[0]),
+    ['figure-alt/missing', 'page-content/not-checked', 'table/no-headers'],
+  );
+  assert.match(lines[1], /Document\/Figure \(object 12\)/);
+  assert.ok(buildStandaloneHtmlReport(report).includes('Document/Figure (object 12)'));
+});
+
+test('buildStandaloneHtmlReport names the standards and says what the WCAG result covers', () => {
+  const counts = { passed: 12, warned: 0, failed: 0 };
+  const coverage = { partlyChecked: ['1.1.1'], nothingToCheck: [], notChecked: ['1.4.5'] };
+  const html = buildStandaloneHtmlReport(partialReport({
+    document: { fileName: 'a.pdf', pages: 1 },
+    results: {
+      pdfuaPart: 2,
+      pdfua: { status: 'passed', counts },
+      wcag: { status: 'passed', counts, version: '2.2', level: 'AA', coverage },
+    },
+    issues: [],
+  }));
+  assert.ok(html.includes('PDF/UA-2'));
+  assert.ok(html.includes('WCAG 2.2 AA'));
+  assert.ok(html.includes('Rules looked at 1 of 2 criteria'));
+  assert.ok(html.includes('Nothing was checked for these criteria: 1.4.5.'));
 });
