@@ -263,7 +263,7 @@ function showReportState(report) {
 }
 
 /**
- * Fetches one of the bundled synthetic sample PDFs and scans it.
+ * Fetches one of the sample PDFs in public/samples and scans it.
  * @param {string} path
  * @param {string} fileName
  */
@@ -1094,19 +1094,19 @@ window.addEventListener('drop', async (e) => {
 });
 
 document.getElementById('loadCleanSampleBtn')?.addEventListener('click', () => {
-  loadSamplePdf('/samples/clean.pdf', 'clean.pdf');
+  loadSamplePdf('/samples/open-day.pdf', 'open-day.pdf');
 });
 
 document.getElementById('loadIssueSampleBtn')?.addEventListener('click', () => {
-  loadSamplePdf('/samples/figure-no-alt.pdf', 'figure-no-alt.pdf');
+  loadSamplePdf('/samples/open-day-with-problems.pdf', 'open-day-with-problems.pdf');
 });
 
 document.getElementById('heroCleanSampleBtn')?.addEventListener('click', () => {
-  loadSamplePdf('/samples/clean.pdf', 'clean.pdf');
+  loadSamplePdf('/samples/open-day.pdf', 'open-day.pdf');
 });
 
 document.getElementById('heroIssueSampleBtn')?.addEventListener('click', () => {
-  loadSamplePdf('/samples/figure-no-alt.pdf', 'figure-no-alt.pdf');
+  loadSamplePdf('/samples/open-day-with-problems.pdf', 'open-day-with-problems.pdf');
 });
 
 // ==========================================================================

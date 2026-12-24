@@ -5,13 +5,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PAVE Lens — PDF/UA &amp; WCAG Accessibility Viewer</title>
-  <meta name="description" content="Check the accessibility of a PDF in your browser, against PDF/UA-1, PDF/UA-2 and WCAG 2.2 AA. The file never leaves your computer.">
+  <title>Accessibility checker for PDFs: PDF/UA, WCAG 2.2, ADA | PAVE</title>
+  <meta name="description" content="Free accessibility checker for PDFs, against PDF/UA, WCAG 2.2 AA, ADA and Section 508. It shows each problem on the page. The file never leaves your computer.">
   <link rel="canonical" href="https://pave.nxf.ai/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://pave.nxf.ai/">
-  <meta property="og:title" content="PAVE Lens: check the accessibility of a PDF">
+  <meta property="og:title" content="PAVE: free accessibility checker for PDFs">
   <meta property="og:description" content="Checks a PDF against PDF/UA and WCAG 2.2 in your browser, and shows each problem on the page. The file never leaves your computer.">
+  <meta property="og:image" content="https://pave.nxf.ai/brand/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A page of a PDF with a red box around each accessibility problem">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "PAVE",
+    "url": "https://pave.nxf.ai/",
+    "description": "Free accessibility checker for PDFs, against PDF/UA-1, PDF/UA-2 and WCAG 2.2 AA. It runs in the browser, and the file never leaves the computer.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript and WebAssembly",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "license": "https://www.mozilla.org/MPL/2.0/",
+    "sameAs": ["https://github.com/nullptrerror/pave-core", "https://www.npmjs.com/package/@nxf/pave-core", "https://pypi.org/project/pave-cli/", "https://crates.io/crates/pave-core"]
+  }
+  </script>
   <link rel="icon" type="image/svg+xml" href="/brand/pave-mark.svg">
   <link rel="stylesheet" href="./src/brand/pave-logo.css">
   <link rel="stylesheet" href="./src/style.css">
@@ -32,8 +53,8 @@
           <span>Open PDF</span>
           <input type="file" id="pdfFileInput" accept="application/pdf" class="visually-hidden">
         </label>
-        <button type="button" id="loadCleanSampleBtn" class="btn btn-secondary">Load Clean Sample</button>
-        <button type="button" id="loadIssueSampleBtn" class="btn btn-secondary">Load Issue Sample</button>
+        <button type="button" id="loadCleanSampleBtn" class="btn btn-secondary">Sample without Problems</button>
+        <button type="button" id="loadIssueSampleBtn" class="btn btn-secondary">Sample with Problems</button>
         <button type="button" id="openAiTabBtn" class="btn btn-ghost btn-ai-accent">AI Layout</button>
         <button type="button" id="openBrandModalBtn" class="btn btn-ghost">Brand &amp; States</button>
       </div>
@@ -240,8 +261,8 @@
               </p>
               <div class="hero-actions">
                 <label class="btn btn-primary" for="pdfFileInput">Open Local PDF</label>
-                <button type="button" class="btn btn-secondary" id="heroCleanSampleBtn">Try Clean Sample</button>
-                <button type="button" class="btn btn-secondary" id="heroIssueSampleBtn">Try Issue Sample</button>
+                <button type="button" class="btn btn-secondary" id="heroCleanSampleBtn">Sample without Problems</button>
+                <button type="button" class="btn btn-secondary" id="heroIssueSampleBtn">Sample with Problems</button>
               </div>
               <div class="hero-pillars" aria-label="Engine highlights">
                 <span>100% Client-Side WASM</span>
@@ -257,7 +278,10 @@
     <footer class="project-links">
       <span>Your file never leaves this computer.</span>
       <nav aria-label="About PAVE, opens in a new tab">
-        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-lens/issues/new/choose">Report a problem</a>
+        <a target="_blank" rel="noopener" href="/about">What is checked</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-core/blob/main/docs/findings.md">How to fix findings</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-core/issues/new?template=1-pdf.yml&amp;version=pave.nxf.ai+%VITE_ENGINE_VERSION%">Report a wrong result</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-lens/issues/new/choose">Report a problem with this page</a>
         <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-lens/blob/main/CHANGELOG.md">Viewer %VITE_VIEWER_VERSION%</a>
         <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md">Checks %VITE_ENGINE_VERSION%</a>
         <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-core#get-it">Command line, npm and Rust</a>
