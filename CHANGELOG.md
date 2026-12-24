@@ -2,6 +2,15 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
+## 0.2.1
+
+It has the checks of [pave-core 0.3.0](https://github.com/nullptrerror/pave-core/releases/tag/v0.3.0).
+
+### What is better
+
+- **Untagged files have shorter lists.** Text that is not tagged or has no language, and body text that is marked as an artifact, is listed once for each line, not for each piece that the file paints. The finding quotes the text.
+- Form fields outside the structure tree are named.
+
 ## 0.2.0
 
 The first release with a zip file, to host the viewer yourself. It has the checks of [pave-core 0.2.1](https://github.com/nullptrerror/pave-core/releases/tag/v0.2.1).

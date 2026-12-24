@@ -47,7 +47,7 @@ node tests/viewer-in-chrome.mjs    # scans two samples in Chrome
 ## How a version is published
 
 - **The website:** Cloudflare Pages builds each commit on `main` and publishes it on [pave.nxf.ai](https://pave.nxf.ai). A pull request gets a preview of its own.
-- **A release:** raise the version in `package.json` and `package-lock.json`, give the section `Unreleased` of [CHANGELOG.md](CHANGELOG.md) the version as its title, and push a tag such as `v0.2.0` on the merged commit. The workflow `Release` then builds the zip file and writes the notes.
+- **A release:** raise the version in `package.json` and `package-lock.json`, give the section `Unreleased` of [CHANGELOG.md](CHANGELOG.md) the version as its title, and push a tag such as `v0.2.1` on the merged commit. The workflow `Release` then builds the zip file and writes the notes.
 
 ## Licence
 
