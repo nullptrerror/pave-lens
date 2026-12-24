@@ -2,6 +2,17 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+### What is new
+
+- [How to check a PDF for accessibility](https://pave.nxf.ai/about): what is checked, what the laws ask for, and answers to common questions.
+- Links to a page with a fix for each finding, and to a form for PDFs that are judged wrongly.
+
+### What is better
+
+- The samples are a page that one can read, with five problems and without any.
+
 ## 0.2.1
 
 It has the checks of [pave-core 0.3.0](https://github.com/nullptrerror/pave-core/releases/tag/v0.3.0).

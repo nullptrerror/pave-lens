@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420">
+<!-- Copyright 2026 Matias Miranda Noriega (NullPtrError), SPDX-License-Identifier: MPL-2.0 -->
+<rect width="1200" height="420" rx="18" fill="#e0f2fe"/>
+<circle cx="1050" cy="95" r="52" fill="#facc15"/>
+<path d="M0 300Q300 210 640 285T1200 260V402a18 18 0 0 1-18 18H18a18 18 0 0 1-18-18Z" fill="#86efac"/>
+<g fill="#92400e"><rect x="90" y="300" width="280" height="80" rx="8"/><rect x="460" y="300" width="280" height="80" rx="8"/><rect x="830" y="300" width="280" height="80" rx="8"/></g>
+<g stroke="#15803d" stroke-width="10" fill="none"><path d="M150 300V190M230 300V170M310 300V190M530 300V150M600 300V120M670 300V160"/></g>
+<g fill="#16a34a"><circle cx="150" cy="195" r="34"/><circle cx="230" cy="178" r="38"/><circle cx="310" cy="195" r="34"/></g>
+<g fill="#dc2626"><circle cx="138" cy="210" r="13"/><circle cx="165" cy="190" r="13"/><circle cx="222" cy="200" r="13"/><circle cx="245" cy="172" r="13"/><circle cx="300" cy="208" r="13"/><circle cx="322" cy="185" r="13"/></g>
+<g fill="#f59e0b"><circle cx="530" cy="145" r="36"/><circle cx="600" cy="112" r="40"/><circle cx="670" cy="152" r="36"/></g>
+<g fill="#78350f"><circle cx="530" cy="145" r="16"/><circle cx="600" cy="112" r="18"/><circle cx="670" cy="152" r="16"/></g>
+<g fill="#4ade80" stroke="#15803d" stroke-width="5"><ellipse cx="890" cy="285" rx="40" ry="26"/><ellipse cx="970" cy="280" rx="42" ry="30"/><ellipse cx="1050" cy="285" rx="40" ry="26"/></g>
+</svg>

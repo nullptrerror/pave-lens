@@ -1,14 +1,15 @@
-# PAVE Lens
+# PAVE Lens: accessibility checker for PDFs, in the browser
 
+[![Open the checker](https://img.shields.io/badge/open-pave.nxf.ai-6f42c1)](https://pave.nxf.ai)
 [![Checks of the main branch](https://github.com/nullptrerror/pave-lens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nullptrerror/pave-lens/actions/workflows/ci.yml)
 [![Newest release](https://img.shields.io/github/v/release/nullptrerror/pave-lens?label=release)](https://github.com/nullptrerror/pave-lens/releases/latest)
 [![Licence: MPL-2.0](https://img.shields.io/badge/licence-MPL--2.0-blue)](LICENSE)
 
-Checks the accessibility of a PDF in your browser, against PDF/UA-1, PDF/UA-2 and WCAG 2.2 AA, and shows each problem on the page.
+Checks the accessibility of a PDF in your browser, against PDF/UA-1, PDF/UA-2 and WCAG 2.2 AA, and shows each problem on the page. [What the ADA, Section 508 and other laws ask for](https://pave.nxf.ai/about).
 
 **Open it: [pave.nxf.ai](https://pave.nxf.ai).** There is nothing to install, and the file never leaves your computer.
 
-![PAVE Lens with an open document. The list on the left names a figure without an alternative text, and the page on the right has a box around this figure.](docs/viewer.png)
+[![PAVE Lens with an open document. The list on the left names its problems, such as a figure without an alternative text, and the page on the right has a box around each.](docs/viewer.png)](https://pave.nxf.ai)
 
 ## What it does
 
@@ -42,7 +43,9 @@ npm run build
 node tests/viewer-in-chrome.mjs    # scans two samples in Chrome
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has more, and [docs/brand.md](docs/brand.md) is about the logo.
+**A result is wrong, or you do not know how to fix a finding?** [Send the PDF](https://github.com/nullptrerror/pave-core/issues/new?template=1-pdf.yml) to pave-core, which has the checks.
+
+`node build/samples/make-samples.mjs [chrome]` makes the two samples again. [CONTRIBUTING.md](CONTRIBUTING.md) has more, and [docs/brand.md](docs/brand.md) is about the logo.
 
 ## How a version is published
 

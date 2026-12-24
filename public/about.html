@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 Matias Miranda Noriega (NullPtrError) -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to check a PDF for accessibility: PDF/UA, WCAG, ADA | PAVE</title>
+  <meta name="description" content="How to check whether a PDF is accessible, what PDF/UA, WCAG, the ADA and Section 508 ask for, and what a program can and cannot find. With a free checker that uploads nothing.">
+  <link rel="canonical" href="https://pave.nxf.ai/about">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://pave.nxf.ai/about">
+  <meta property="og:title" content="How to check a PDF for accessibility">
+  <meta property="og:description" content="What PDF/UA, WCAG, the ADA and Section 508 ask of a PDF, and a free checker that uploads nothing.">
+  <meta property="og:image" content="https://pave.nxf.ai/brand/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="/brand/pave-mark.svg">
+  <link rel="stylesheet" href="/text.css">
+</head>
+<body>
+<header>
+  <a href="/"><img src="/brand/pave-mark.svg" alt="PAVE, to the checker" width="36" height="36"></a>
+  <a href="/">Open the checker</a>
+</header>
+<main>
+  <h1>How to check a PDF for accessibility</h1>
+  <p>A PDF is accessible if people with disabilities can use it, for example with a screen reader, enlarged, or without a mouse. PAVE is a free program that checks this. It names each problem, shows it on the page, and says which clause of the standard is behind it.</p>
+  <p><a class="button" href="/">Check a PDF in your browser</a></p>
+  <p>The file never leaves your computer, and you need no account.</p>
+
+  <h2>Three steps</h2>
+  <ol>
+    <li><strong>Check the file.</strong> Open it in the <a href="/">checker</a>. A list has all findings, and a box on the page shows where each of them is.</li>
+    <li><strong>Correct the source document</strong>, such as the Word or InDesign file, and export it again as a tagged PDF. The page <a href="https://github.com/nullptrerror/pave-core/blob/main/docs/findings.md">Findings and how to fix them</a> has an answer for each finding.</li>
+    <li><strong>Look at the rest yourself.</strong> A program can tell that a picture has a description, but not whether it is right. The result lists what a person still has to check.</li>
+  </ol>
+
+  <h2>What is checked</h2>
+  <ul>
+    <li><strong>Structure:</strong> tags, headings, lists, tables, figures, links, notes, form fields, and the order in which they are read</li>
+    <li><strong>Text:</strong> languages, fonts, and whether the letters can be read out at all</li>
+    <li><strong>Contrast</strong> of text as the page shows it, also over pictures and gradients</li>
+    <li><strong>Document:</strong> title, metadata, bookmarks, security settings, scripts and time limits</li>
+  </ul>
+
+  <h2>Which law or standard asks for what</h2>
+  <div class="table" role="region" aria-labelledby="laws" tabindex="0">
+  <table>
+    <caption id="laws">Rules for PDFs, as of December 2026</caption>
+    <thead><tr><th scope="col">Rule</th><th scope="col">For whom</th><th scope="col">What a PDF has to meet</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="https://www.ada.gov/resources/2024-03-08-web-rule/">ADA, Title II</a></th><td>State and local governments in the USA: from April 26, 2027 for 50,000 people or more, from April 26, 2028 for smaller ones and special districts</td><td>WCAG 2.1 AA</td></tr>
+      <tr><th scope="row"><a href="https://www.access-board.gov/ict/">Section 508</a></th><td>Federal agencies of the USA</td><td>WCAG 2.0 AA</td></tr>
+      <tr><th scope="row"><a href="https://www.etsi.org/deliver/etsi_en/301500_301599/301549/">EN 301 549</a></th><td>European Union</td><td>WCAG 2.1 AA in version 3.2.1, WCAG 2.2 AA in version 4.1.1</td></tr>
+      <tr><th scope="row">PDF/UA (ISO 14289)</th><td>Whoever agrees on it, for example in a contract</td><td>The standard for tagged PDFs</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>PAVE checks against WCAG 2.2 AA, which includes 2.1 AA and 2.0 AA, and against PDF/UA-1 or PDF/UA-2. There are exceptions in these laws, and this page is no legal advice. <a href="https://github.com/nullptrerror/pave-core/blob/main/docs/laws.md">Laws and standards</a> has more.</p>
+
+  <h2>Questions</h2>
+  <h3>Does “passed” mean that my PDF meets the ADA?</h3>
+  <p>No. It means that PAVE found no failure. No program can check all criteria, so a person has to look at the rest, which the result lists.</p>
+  <h3>Is my file uploaded?</h3>
+  <p>No. The check runs in your browser. The programs for the command line send nothing over the network either.</p>
+  <h3>Does PAVE repair a PDF?</h3>
+  <p>No, it only finds problems. It is best to correct them in the source document, because a repaired PDF is lost with the next export.</p>
+  <h3>What does it cost?</h3>
+  <p>Nothing. PAVE is open source, under the Mozilla Public License 2.0.</p>
+  <h3>What if a result is wrong?</h3>
+  <p>Please <a href="https://github.com/nullptrerror/pave-core/issues/new?template=1-pdf.yml">send the PDF</a>, or describe it. Issues are public, so do not send a file with personal or confidential content.</p>
+
+  <h2>Many files, and your own programs</h2>
+  <p>There is a command line program, a GitHub Action, a package for JavaScript and one for Rust. All of them have the same checks.</p>
+  <pre tabindex="0"><code>pip install pave-cli
+pave document.pdf --text
+pave docs/*.pdf --check pdfua --check wcag</code></pre>
+  <p><a href="https://github.com/nullptrerror/pave-core#get-it">All ways to install it</a>. AI assistants find what they need in the <a href="https://github.com/nullptrerror/pave-core/blob/main/docs/assistants.md">guide for assistants</a> and in <a href="/llms.txt">llms.txt</a>.</p>
+</main>
+<footer>
+  <p><a href="/">Checker</a> · <a href="https://github.com/nullptrerror/pave-core">Source of the checks</a> · <a href="https://github.com/nullptrerror/pave-lens">Source of this website</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 Matias Miranda Noriega (NullPtrError) -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- The picture that other sites show for a link to pave.nxf.ai. To make it again, after `npm ci`:
+     chrome --headless=new --window-size=1200,630 --allow-file-access-from-files \
+       --screenshot=<path>/public/brand/social.png file:///<path>/build/samples/social.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Picture for links</title>
+<style>
+@font-face { font-family: Sample; src: url(../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf); }
+@font-face { font-family: Sample; font-weight: bold; src: url(../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf); }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body { background: radial-gradient(circle at 20% 15%, #1e1b4b, #0b1120 60%); color: #f8fafc; font-family: Sample; display: flex; }
+.text { width: 640px; padding: 66px 0 0 64px; }
+.logo { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: bold; letter-spacing: 3px; }
+.logo img { width: 72px; height: 72px; }
+h1 { font-size: 70px; line-height: 1.08; margin-top: 52px; }
+.text p { font-size: 29px; line-height: 1.4; margin-top: 26px; color: #cbd5e1; }
+.text .rules { color: #7dd3fc; font-weight: bold; font-size: 27px; }
+.page { position: absolute; left: 722px; top: 44px; width: 420px; height: 640px; padding: 34px 36px; background: #fff; color: #1f2937; font-size: 14px; line-height: 1.45; border-radius: 6px 6px 0 0; }
+.page h2 { font-size: 25px; line-height: 1.15; color: #14532d; margin-bottom: 10px; }
+.page h3 { font-size: 17px; color: #14532d; margin: 24px 0 9px; width: fit-content; }
+.page img { display: block; width: 348px; height: 122px; margin: 14px 0 0; }
+.page table { width: 100%; border-spacing: 0; }
+.page td { border-bottom: 1px solid #cbd5e1; padding: 5px 7px; }
+.page tr:first-child td { background: #dcfce7; font-weight: bold; }
+.page .pale { color: #b8c0cc; margin-top: 22px; width: fit-content; }
+.box { outline: 3px solid #ef4444; outline-offset: 4px; border-radius: 1px; }
+.warn { outline-color: #f59e0b; }
+</style>
+</head>
+<body>
+<div class="text">
+  <div class="logo"><img src="../../public/brand/pave-mark.svg" alt="">PAVE</div>
+  <h1>Is your PDF accessible?</h1>
+  <p>Free checker for your browser.<br>The file never leaves your computer.</p>
+  <p class="rules">PDF/UA · WCAG 2.2 · ADA · Section 508</p>
+</div>
+<div class="page">
+  <h2>Open day at the community garden</h2>
+  <p>Come and see what grows in the middle of the town. Everybody is welcome.</p>
+  <img class="box" src="garden.svg" alt="">
+  <h3 class="box">What happens when</h3>
+  <table class="box warn">
+    <tr><td>Time</td><td>What</td><td>Where</td></tr>
+    <tr><td>10:00</td><td>Tour of the beds</td><td>Main gate</td></tr>
+    <tr><td>11:30</td><td>Sowing with children</td><td>Greenhouse</td></tr>
+    <tr><td>13:00</td><td>Soup for everybody</td><td>Long table</td></tr>
+  </table>
+  <p class="pale box">If it rains, we meet in the greenhouse.</p>
+</div>
+</body>
+</html>

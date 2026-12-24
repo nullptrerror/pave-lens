@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: A finding is wrong or missing
-    url: https://github.com/nullptrerror/pave-core/issues/new/choose
-    about: The checks are in pave-core.
+    url: https://github.com/nullptrerror/pave-core/issues/new?template=1-pdf.yml
+    about: Send the PDF to pave-core, which has the checks.
   - name: A security problem
     url: https://github.com/nullptrerror/pave-lens/security/advisories/new
     about: Please report it privately.

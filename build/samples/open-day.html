@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Copyright 2026 Matias Miranda Noriega (NullPtrError) -->
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- make-samples.mjs prints this page twice: as it is, and with the class "problems" on the body and
+     the elements of the template at the end in place of those with the same data-part. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open day at the community garden</title>
+<style>
+@font-face { font-family: Sample; src: url(LiberationSans-Regular.ttf); }
+@font-face { font-family: Sample; font-weight: bold; src: url(LiberationSans-Bold.ttf); }
+@page { size: 148mm 190mm; margin: 13mm 14mm; }
+body { font: 10pt/1.45 Sample; color: #1f2937; margin: 0; }
+h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 3mm; color: #14532d; }
+h2, h3 { font-size: 13pt; margin: 5mm 0 1.5mm; color: #14532d; }
+p { margin: 0 0 2.5mm; }
+img { display: block; width: 120mm; height: 42mm; margin: 3mm 0; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 1mm 0 3mm; }
+th, td { border-bottom: 0.3mm solid #cbd5e1; padding: 1.4mm 2mm; text-align: left; }
+th, .head td { background: #dcfce7; font-weight: bold; }
+a { color: #1e40af; }
+.note { color: #4b5563; }
+.problems .note { color: #b8c0cc; }
+</style>
+</head>
+<body>
+<h1>Open day at the community garden</h1>
+<p>Come and see what grows in the middle of the town. Everybody is welcome, and nothing costs money.</p>
+<img data-part="picture" alt="Drawing of three raised beds with tomatoes, sunflowers and lettuce under a bright sun" src="garden.svg">
+<h2 data-part="heading">What happens when</h2>
+<table data-part="table">
+<thead><tr><th scope="col">Time</th><th scope="col">What</th><th scope="col">Where</th></tr></thead>
+<tbody>
+<tr><td>10:00</td><td>Tour of the beds</td><td>Main gate</td></tr>
+<tr><td>11:30</td><td>Sowing with children</td><td>Greenhouse</td></tr>
+<tr><td>13:00</td><td>Soup for everybody</td><td>Long table</td></tr>
+</tbody>
+</table>
+<h2>Good to know</h2>
+<p>All paths are wide enough for a wheelchair. Dogs may come along on a lead. The <a href="https://example.org/garden">website of the garden</a> has a map.</p>
+<p class="note">If it rains, we meet in the greenhouse.</p>
+<template id="problems">
+<img data-part="picture" src="garden.svg">
+<h3 data-part="heading">What happens when</h3>
+<table data-part="table">
+<tr class="head"><td>Time</td><td>What</td><td>Where</td></tr>
+<tr><td>10:00</td><td>Tour of the beds</td><td>Main gate</td></tr>
+<tr><td>11:30</td><td>Sowing with children</td><td>Greenhouse</td></tr>
+<tr><td>13:00</td><td>Soup for everybody</td><td>Long table</td></tr>
+</table>
+</template>
+</body>
+</html>
