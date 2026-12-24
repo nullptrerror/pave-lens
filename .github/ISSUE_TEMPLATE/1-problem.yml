@@ -1,0 +1,25 @@
+name: Problem
+description: Something in the viewer does not work or is hard to use
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please do not attach a file with personal or confidential content.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: Firefox 140, Windows 11, with NVDA
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom of the page

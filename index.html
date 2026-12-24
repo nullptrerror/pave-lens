@@ -6,6 +6,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PAVE Lens — PDF/UA &amp; WCAG Accessibility Viewer</title>
+  <meta name="description" content="Check the accessibility of a PDF in your browser, against PDF/UA-1, PDF/UA-2 and WCAG 2.2 AA. The file never leaves your computer.">
+  <link rel="canonical" href="https://pave.nxf.ai/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://pave.nxf.ai/">
+  <meta property="og:title" content="PAVE Lens: check the accessibility of a PDF">
+  <meta property="og:description" content="Checks a PDF against PDF/UA and WCAG 2.2 in your browser, and shows each problem on the page. The file never leaves your computer.">
   <link rel="icon" type="image/svg+xml" href="/brand/pave-mark.svg">
   <link rel="stylesheet" href="./src/brand/pave-logo.css">
   <link rel="stylesheet" href="./src/style.css">
@@ -247,6 +253,17 @@
         </div>
       </section>
     </main>
+
+    <footer class="project-links">
+      <span>Your file never leaves this computer.</span>
+      <nav aria-label="About PAVE, opens in a new tab">
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-lens/issues/new/choose">Report a problem</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-lens/blob/main/CHANGELOG.md">Viewer %VITE_VIEWER_VERSION%</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md">Checks %VITE_ENGINE_VERSION%</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-core#get-it">Command line, npm and Rust</a>
+        <a target="_blank" rel="noopener" href="https://github.com/nullptrerror/pave-lens">Source</a>
+      </nav>
+    </footer>
   </div>
 
   <!-- Native modal dialog for inspecting a selected finding -->

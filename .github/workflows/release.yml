@@ -1,0 +1,80 @@
+name: Release
+
+# A tag `v*.*.*` publishes a release on GitHub with the finished website as a zip file. The website
+# pave.nxf.ai does not need it: Cloudflare Pages publishes each commit on `main`.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build the website and publish the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check that the version and the tag agree, and write the notes
+        run: |
+          version=$(node --print 'require("./package.json").version')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # The section of the version in the changelog
+          awk -v version="$version" '/^## /{found = $2 == version; next} found' CHANGELOG.md > notes.md
+          grep --quiet '[^[:space:]]' notes.md
+          {
+            echo '### Get it'
+            echo
+            echo 'Open <https://pave.nxf.ai>, which always has the newest version. To host it yourself, unpack the zip file and serve the folder with any web server.'
+          } >> notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check, unit tests and build
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Scan the samples in Chrome
+        run: node tests/viewer-in-chrome.mjs
+
+      - name: Pack the website
+        run: |
+          name="pave-lens-v$VERSION"
+          cp --recursive dist "$name"
+          cp LICENSE NOTICE "$name/"
+          mkdir release
+          zip --quiet --recurse-paths "release/$name.zip" "$name"
+          cd release
+          sha256sum "$name.zip" | tee SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "PAVE Lens $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            release/*

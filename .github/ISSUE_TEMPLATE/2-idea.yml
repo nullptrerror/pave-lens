@@ -1,0 +1,10 @@
+name: Idea
+description: Something that the viewer should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is missing, and what do you need it for?
+    validations:
+      required: true
