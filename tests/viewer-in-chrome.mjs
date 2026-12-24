@@ -53,7 +53,7 @@ const scan = async (button, isDone) => {
   return {
     status: status(),
     coverage: element('scorecardCoverageSummary').textContent,
-    findings: [...frame.contentDocument.querySelectorAll('.issue-card')].map((card) => card.innerText),
+    findings: [...frame.contentDocument.querySelectorAll('.issue-card')].map((card) => card.textContent),
     boxes: boxes(),
   };
 };
