@@ -1,38 +1,54 @@
-# pave-lens
+# PAVE Lens
 
-Browser viewer for PAVE PDF/UA and WCAG 2.2 accessibility reports (`https://pave.nxf.ai`).
+[![Checks of the main branch](https://github.com/nullptrerror/pave-lens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nullptrerror/pave-lens/actions/workflows/ci.yml)
+[![Newest release](https://img.shields.io/github/v/release/nullptrerror/pave-lens?label=release)](https://github.com/nullptrerror/pave-lens/releases/latest)
+[![Licence: MPL-2.0](https://img.shields.io/badge/licence-MPL--2.0-blue)](LICENSE)
 
-`pave-lens` opens a PDF entirely client-side in the browser, scans it with the PAVE WebAssembly engine (`@nxf/pave-core`) inside a dedicated module Web Worker, renders each page with PDF.js, overlays bounding boxes for located findings, and provides a native element inspector, compliance scorecard, opt-in clean-room AI layout assistance, and downloadable JSON reports.
+Checks the accessibility of a PDF in your browser, against PDF/UA-1, PDF/UA-2 and WCAG 2.2 AA, and shows each problem on the page.
 
-## Key Capabilities
+**Open it: [pave.nxf.ai](https://pave.nxf.ai).** There is nothing to install, and the file never leaves your computer.
 
-- **Off-Main-Thread WASM Engine Worker (`src/wasm/pave-worker.js`):** Runs `@nxf/pave-core` PDF parsing, validation, and geometric leaf extraction in a dedicated ES module Web Worker with in-worker PDF byte caching so scrolling, zooming, and animations stay at 60 FPS.
-- **Executive Compliance Scorecard, Page Map & Report Exports:** Semantic `<progress class="progress-ring">` pass-rate visualization across the `PDF/UA-1` or `PDF/UA-2`, `WCAG 2.2 AA`, and `Quality` profiles, with the criteria that a person still has to check, a horizontally scrollable Page Compliance Map strip with per-page pass/warning/fail counts, inline WCAG contrast ratio pills (`AA`/`AAA`), one-click standalone HTML (print-ready, light/dark) and RFC 4180 CSV report exports (`src/report-export.js`), an accessible `role="toolbar"` viewer bar, and keyboard shortcuts (`[` / `]` step occurrences, `/` filter findings, `+` / `-` / `0` zoom, `Escape` clear selection).
-- **PAVE Kinetic Keystone Brand & `<pave-logo>` Web Component (`src/brand/`):** Self-contained animatable SVG brand mark with 8 semantic lifecycle states (`idle`, `loading`, `scanning`, `success`, `warning`, `error`, `maintenance`, `ai`), WCAG 1.4.1 shape + color distinction, WCAG 2.2.2 pause control, `prefers-reduced-motion`, Forced Colors Mode, and an interactive showcase modal with standalone SVG export and live HTML embed snippets.
-- **Opt-In Clean-Room AI Layout Assist (`src/ai/`):** Zero bundled model weights and zero network uploads; users can download the opt-in clean-room ONNX weights (`pave-ai-clean-v1-fp16w.onnx` / `int8w.onnx`) from [`pave-core` Releases (`models-v1`)](https://github.com/nullptrerror/pave-core/releases/tag/models-v1) and load any compatible local `.onnx` model on demand in a dedicated ONNX Runtime WebAssembly worker (`onnxruntime-web/wasm` served same-origin from `/ort/`), inspect color+dash overlays across 8 layout classes, and export detections as JSON.
+![PAVE Lens with an open document. The list on the left names a figure without an alternative text, and the page on the right has a box around this figure.](docs/viewer.png)
 
-## Development
+## What it does
+
+- **Finds problems** with [`@nxf/pave-core`](https://www.npmjs.com/package/@nxf/pave-core), and names the clause of the standard behind each.
+- **Shows where they are:** a box on the page, the structure element, and a map of all pages.
+- **Says what is left to do:** the parts of the document that could not be checked, and the WCAG criteria that a person has to judge.
+- **Exports** the result as HTML to print or send, as CSV for a spreadsheet, or as JSON.
+- **Works with the keyboard:** `[` and `]` go through the places of a finding, `/` filters the list, `+`, `-` and `0` zoom, and `Escape` clears the selection.
+- **Finds headings, tables and other parts** on the picture of a page, if you load one of the optional [models](https://github.com/nullptrerror/pave-core/releases/tag/models-v1). They also run in the browser.
+
+To check many files, or files in a build, use the [command line program](https://github.com/nullptrerror/pave-core#get-it).
+
+## Host it yourself
+
+Each [release](https://github.com/nullptrerror/pave-lens/releases) has a zip file with the finished website. Unpack it and serve the folder with any web server. Two headers let the optional models use several processor cores; `_headers` in the folder lists them in the form that Cloudflare Pages and Netlify read:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+## Develop
 
 ```sh
 npm ci
-npm run dev
-```
+npm run dev          # http://localhost:6969
 
-`@nxf/pave-core` is installed directly from npm. To test unreleased local `pave-core` changes, run `npm link @nxf/pave-core` after building the local WebAssembly package.
-
-## Verification
-
-```sh
 npm run typecheck
 npm test
 npm run build
+node tests/viewer-in-chrome.mjs    # scans two samples in Chrome
 ```
 
-## Deployment (Cloudflare Pages — `pave.nxf.ai`)
+[CONTRIBUTING.md](CONTRIBUTING.md) has more, and [docs/brand.md](docs/brand.md) is about the logo.
 
-- Static bundle outputs to `dist/`, including `public/_headers` (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`) and PDF.js font licence notices (`dist/licenses/pdfjs/`).
-- Cloudflare Pages config lives in `wrangler.toml`, and the gated deployment workflow lives in `.github/workflows/deploy-pages.yml` (requires `@nxf/pave-core` installed and `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` secrets when ready to deploy).
+## How a version is published
+
+- **The website:** Cloudflare Pages builds each commit on `main` and publishes it on [pave.nxf.ai](https://pave.nxf.ai). A pull request gets a preview of its own.
+- **A release:** raise the version in `package.json` and `package-lock.json`, give the section `Unreleased` of [CHANGELOG.md](CHANGELOG.md) the version as its title, and push a tag such as `v0.2.0` on the merged commit. The workflow `Release` then builds the zip file and writes the notes.
 
 ## Licence
 
-Copyright 2026 Matias Miranda Noriega (NullPtrError). Licensed under the [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`).
+Copyright 2026 Matias Miranda Noriega (NullPtrError). Licensed under the [Mozilla Public License 2.0](LICENSE) (`MPL-2.0`). The website and the zip file have the licences of the libraries in the folder `licenses`.

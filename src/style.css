@@ -207,6 +207,36 @@ body {
   overflow: hidden;
 }
 
+/* Links to the project */
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding: 0.4rem 1.5rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+}
+
+.project-links nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.project-links a {
+  /* WCAG 2.2, 2.5.8: 24 CSS pixels to click on */
+  min-height: 24px;
+  line-height: 24px;
+  color: #c7d2fe;
+}
+
+.project-links > span {
+  line-height: 24px;
+}
+
 /* Sidebar */
 .sidebar {
   width: 440px;

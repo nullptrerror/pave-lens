@@ -65,13 +65,23 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
-      - name: Verify bundle outputs, WASM engine asset, and PDF.js font licence notices
+      - name: Verify bundle outputs, WASM engine asset, and licences
         run: |
           test -f dist/index.html
           test -f dist/_headers
-          test -f dist/licenses/pdfjs/LICENSE_FOXIT
-          test -f dist/licenses/pdfjs/LICENSE_LIBERATION
+          for name in pdfjs/LICENSE pdfjs/LICENSE_FOXIT pdfjs/LICENSE_LIBERATION \
+            onnxruntime/LICENSE onnxruntime/ThirdPartyNotices.txt \
+            pave-core/LICENSE pave-core/THIRD-PARTY-LICENSES.txt; do
+            test -s "dist/licenses/$name"
+          done
           ls dist/assets/pave_wasm_bg-*.wasm
 
       - name: Scan the samples in Chrome
-        run: node tests/viewer-in-chrome.mjs
+        run: node tests/viewer-in-chrome.mjs google-chrome viewer.png
+
+      - name: Keep a picture of the viewer
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewer-picture
+          path: viewer.png
+          retention-days: 14

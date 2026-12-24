@@ -1,9 +1,10 @@
 {
   "name": "pave-lens",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Browser viewer for PAVE PDF/UA and WCAG 2.2 accessibility reports",
+  "description": "Checks the accessibility of a PDF in the browser: PDF/UA-1, PDF/UA-2 and WCAG 2.2",
   "homepage": "https://pave.nxf.ai",
+  "bugs": "https://github.com/nullptrerror/pave-lens/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nullptrerror/pave-lens.git"

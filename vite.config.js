@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { licensesPlugin } from './build/licenses-plugin.mjs';
 import { ortWasmAssetsPlugin } from './build/ort-wasm-assets-plugin.mjs';
-import { pdfjsFontNoticesPlugin } from './build/pdfjs-font-notices-plugin.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,47 +15,17 @@ const isolationHeaders = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-/**
- * Allows CI build verification before `@nxf/pave-core` is published to npm when
- * `PAVE_ALLOW_ENGINE_STUB=1` is explicitly set and the package is not linked locally.
- * Local builds without `@nxf/pave-core` linked still fail cleanly unless opted in.
- */
-function optionalEngineStubPlugin() {
-  const pkgPath = path.resolve(__dirname, 'node_modules/@nxf/pave-core/package.json');
-  const stubId = '\0pave-core-ci-stub';
-  return {
-    name: 'pave-core-ci-stub',
-    enforce: /** @type {'pre'} */ ('pre'),
-    resolveId(source) {
-      if (
-        source === '@nxf/pave-core' &&
-        process.env.PAVE_ALLOW_ENGINE_STUB === '1' &&
-        !fs.existsSync(pkgPath)
-      ) {
-        return stubId;
-      }
-      return null;
-    },
-    load(id) {
-      if (id === stubId) {
-        return [
-          'export default async function init() {}',
-          'export function scan_pdf() { throw new Error("@nxf/pave-core WebAssembly package is not installed."); }',
-          'export function scan_pdf_json() { throw new Error("@nxf/pave-core WebAssembly package is not installed."); }',
-          'export function extract_page_leaves() { throw new Error("@nxf/pave-core WebAssembly package is not installed."); }',
-          'export function extract_page_leaves_json() { throw new Error("@nxf/pave-core WebAssembly package is not installed."); }',
-        ].join('\n');
-      }
-      return null;
-    },
-  };
-}
+/** @param {string} file */
+const versionIn = (file) => JSON.parse(fs.readFileSync(path.resolve(__dirname, file), 'utf8')).version;
+
+// index.html shows them.
+process.env.VITE_VIEWER_VERSION = versionIn('package.json');
+process.env.VITE_ENGINE_VERSION = versionIn('node_modules/@nxf/pave-core/package.json');
 
 export default defineConfig({
-  plugins: [optionalEngineStubPlugin(), pdfjsFontNoticesPlugin(), ortWasmAssetsPlugin()],
+  plugins: [licensesPlugin(), ortWasmAssetsPlugin()],
   worker: {
     format: 'es',
-    plugins: () => [optionalEngineStubPlugin()],
   },
   server: {
     port: 6969,
