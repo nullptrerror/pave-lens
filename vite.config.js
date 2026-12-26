@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { findingPagesPlugin } from './build/finding-pages.mjs';
 import { licensesPlugin } from './build/licenses-plugin.mjs';
 import { ortWasmAssetsPlugin } from './build/ort-wasm-assets-plugin.mjs';
 
@@ -23,7 +24,7 @@ process.env.VITE_VIEWER_VERSION = versionIn('package.json');
 process.env.VITE_ENGINE_VERSION = versionIn('node_modules/@nxf/pave-core/package.json');
 
 export default defineConfig({
-  plugins: [licensesPlugin(), ortWasmAssetsPlugin()],
+  plugins: [findingPagesPlugin(), licensesPlugin(), ortWasmAssetsPlugin()],
   worker: {
     format: 'es',
   },

@@ -376,6 +376,13 @@ body {
   line-height: 1.3;
 }
 
+.issue-help {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: #93c5fd;
+  margin-bottom: 0.5rem;
+}
+
 .issue-references {
   margin-top: 0.3rem;
   font-size: 0.7rem;

@@ -1,8 +1,8 @@
 // Copyright 2026 Matias Miranda Noriega (NullPtrError)
 // SPDX-License-Identifier: MPL-2.0
 
-// Opens the built viewer in Chrome, scans its two samples with the real engine, and checks what it
-// shows.
+// Opens the built viewer in Chrome, scans its two samples and an example of the pages about findings
+// with the real engine, and checks what it shows.
 //
 //   npm run build && node tests/viewer-in-chrome.mjs [chrome] [picture.png]
 //
@@ -15,6 +15,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readContent } from '../build/finding-pages.mjs';
+import { linkToExample } from '../src/finding-links.js';
 
 const chrome = process.argv[2] ?? 'google-chrome';
 const picture = process.argv[3];
@@ -30,6 +32,8 @@ const TYPES = /** @type {Record<string, string>} */ ({
   '.pdf': 'application/pdf',
   '.svg': 'image/svg+xml',
 });
+
+const { example } = readContent().topics.flatMap(({ rules }) => rules).find(({ rule }) => rule === 'figure-alt') ?? {};
 
 /** A page around the viewer that uses it like a person, and sends what it sees to this program. */
 const PAGE = `<!doctype html><title>Test</title>
@@ -54,6 +58,7 @@ const scan = async (button, isDone) => {
     status: status(),
     coverage: element('scorecardCoverageSummary').textContent,
     findings: [...frame.contentDocument.querySelectorAll('.issue-card')].map((card) => card.textContent),
+    pages: [...frame.contentDocument.querySelectorAll('.issue-card .issue-help')].map((link) => link.getAttribute('href')),
     boxes: boxes(),
   };
 };
@@ -64,7 +69,14 @@ try {
   const clean = await scan('loadCleanSampleBtn', (text) => !/failed/.test(text));
   const issue = await scan('loadIssueSampleBtn', (text, boxes) => /failed/.test(text) && boxes > 0);
   const links = [...frame.contentDocument.querySelectorAll('.project-links a')].map((a) => a.innerText);
-  await send({ clean, issue, links, errors });
+  const second = document.createElement('iframe');
+  second.src = '/index.html${linkToExample(example ?? '').slice(1)}';
+  document.body.append(second);
+  const cards = () => [...second.contentDocument?.querySelectorAll('.issue-card .issue-id') ?? []].map((id) => id.textContent);
+  await until(() => cards().length);
+  const example = cards();
+  second.remove();
+  await send({ clean, issue, example, links, errors });
 } catch (error) {
   await send({ failure: String(error), errors });
 }
@@ -137,7 +149,7 @@ async function closeChrome() {
 }
 
 try {
-  const { clean, issue, links, errors, failure } = await results();
+  const { clean, issue, example: found, links, errors, failure } = await results();
   assert.deepEqual({ errors, failure }, { errors: [], failure: undefined });
   assert.match(clean.status, /PDF\/UA-1: passed\s+WCAG 2\.2 AA: passed\s+Quality: passed\s+1 page in /);
   assert.match(clean.coverage, /^Rules looked at \d+ of 55 criteria/);
@@ -146,11 +158,14 @@ try {
   for (const id of ['figure-alt/missing', 'heading-levels/skipped', 'link-description/missing', 'table-cells/missing', 'text-contrast/below-aa']) {
     assert.ok(issue.findings.some((/** @type {string} */ card) => card.includes(id)), `${id} is not in the list`);
   }
+  assert.equal(issue.pages.length, issue.findings.length);
+  for (const page of issue.pages) assert.ok(existsSync(join(dist, `${page}.html`)), `${page} is no page`);
   assert.ok(issue.boxes >= issue.findings.length, `${issue.boxes} boxes`);
+  assert.ok(found.some((/** @type {string} */ id) => id.startsWith('figure-alt/')), `The example has ${found}`);
   assert.match(links.join('\n'), /^Viewer \d+\.\d+\.\d+$/m);
   assert.match(links.join('\n'), /^Checks \d+\.\d+\.\d+$/m);
   if (picture) await takePicture(picture);
-  console.log('The viewer shows both samples as expected.');
+  console.log('The viewer shows both samples and the example as expected.');
 } finally {
   await closeChrome();
   // It can write to its profile for a moment longer.

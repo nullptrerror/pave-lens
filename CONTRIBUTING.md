@@ -22,6 +22,10 @@ node tests/viewer-in-chrome.mjs [path of Chrome]
 
 To try a change of the engine, build its npm package in `pave-core` and run `npm link @nxf/pave-core`. Do not commit the link.
 
+## Correct a page about a problem
+
+The texts of [the pages about problems](https://pave.nxf.ai/findings) are in `pave-core`: [why each problem matters](https://github.com/nullptrerror/pave-core/blob/main/docs/findings-why.json) and [how to fix it](https://github.com/nullptrerror/pave-core/blob/main/docs/findings-fixes.json). You can change them there in the browser, without any code. `build/update-findings.mjs` brings them here.
+
 ## Pull requests
 
 - The viewer has to work with a keyboard, a screen reader, large text and without colours, like the documents that it checks.
