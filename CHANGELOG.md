@@ -7,7 +7,8 @@ Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pa
 ### What is new
 
 - [How to check a PDF for accessibility](https://pave.nxf.ai/about): what is checked, what the laws ask for, and answers to common questions.
-- Links to a page with a fix for each finding, and to a form for PDFs that are judged wrongly.
+- **[A page for each problem](https://pave.nxf.ai/findings)** that a PDF can have: why it matters to a reader, how to fix it, which clause asks for it, and how common it is. Each finding in the list leads to its page, and most pages open an example file in the checker.
+- A link to a form for PDFs that are judged wrongly.
 
 ### What is better
 

@@ -62,6 +62,7 @@ Browser viewer application (Vite) for PAVE PDF/UA and WCAG 2.2 accessibility rep
 | Production build | `npm run build` |
 | Preview production build | `npm run preview` |
 | Scan the samples in Chrome (after a build) | `node tests/viewer-in-chrome.mjs [chrome]` |
+| Write the folder `content` for the pages about findings, after an update of the checks or of their texts | `node build/update-findings.mjs <checkout of pave-core>` |
 | Boundary scan | `node tools/pave/boundary-scan.mjs --tree .` |
 | Neutrality & sync checks | `node tools/pave/neutral-check.mjs --repo . --check-sync --check-adapt` |
 

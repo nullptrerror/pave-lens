@@ -9,7 +9,7 @@ One line to check a file, without an installation: `uvx --from pave-cli pave doc
 ## Guides
 
 - [For AI assistants](https://raw.githubusercontent.com/nullptrerror/pave-core/main/docs/assistants.md): when PAVE fits, how to run it, how to read a report, and how to report a problem
-- [Findings and how to fix them](https://raw.githubusercontent.com/nullptrerror/pave-core/main/docs/findings.md): all problems that PAVE finds, by their ids
+- [Findings and how to fix them](https://raw.githubusercontent.com/nullptrerror/pave-core/main/docs/findings.md): all problems that PAVE finds, by their ids. The same [as JSON](https://raw.githubusercontent.com/nullptrerror/pave-core/main/docs/findings.json), and for people with [a page for each](https://pave.nxf.ai/findings)
 - [Reading a report](https://raw.githubusercontent.com/nullptrerror/pave-core/main/docs/report.md): the fields of the JSON report
 - [Laws and standards](https://raw.githubusercontent.com/nullptrerror/pave-core/main/docs/laws.md): what the ADA, Section 508 and EN 301 549 ask of a PDF
 

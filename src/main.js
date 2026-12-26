@@ -37,6 +37,7 @@ import {
   summarizeProfiles,
   uncheckedParts,
 } from './report-helpers.js';
+import { exampleOf, pageOfFinding } from './finding-links.js';
 import {
   buildCsvReport,
   buildStandaloneHtmlReport,
@@ -785,6 +786,7 @@ function renderIssueList(report) {
         <span class="issue-count status-${cls}" title="Total occurrences">${issue.occurrenceCount ?? issue.occurrences?.length ?? 0}</span>
       </div>
       <div class="issue-caption">${escapeHtml(issue.caption ?? '')}</div>
+      <a class="issue-help" target="_blank" rel="noopener" href="${escapeHtml(pageOfFinding(issue.id))}">Why it matters, and how to fix it</a>
       <div class="issue-standards">${standardsChipsHtml(issue)}</div>
       ${issue.references?.length ? `<div class="issue-references">${escapeHtml(issue.references.join(' · '))}</div>` : ''}`;
 
@@ -829,6 +831,7 @@ function renderIssueList(report) {
     };
     addPills(MAX_PILLS);
     card.appendChild(occurrencesDiv);
+    card.querySelector('.issue-help')?.addEventListener('click', (e) => e.stopPropagation());
     card.addEventListener('click', () => selectOccurrence(issue, null));
     container.appendChild(card);
   }
@@ -2034,4 +2037,7 @@ document.getElementById('modalInvertColors')?.addEventListener('change', (e) => 
   document.getElementById('modalIsolatedStage')?.classList.toggle('inverted', inspectInvert);
 });
 
-initializeApp();
+initializeApp().then(() => {
+  const example = exampleOf(location.search);
+  if (wasmReady && example) loadSamplePdf(example.address, example.fileName);
+});
