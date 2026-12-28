@@ -4,6 +4,8 @@ Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pa
 
 ## Unreleased
 
+With [PAVE Core 0.4.1](https://github.com/nullptrerror/pave-core/releases/tag/v0.4.1), Lens highlights a paragraph that may have slipped outside a numbered list. The [`list-tagging/continuation`](https://pave.nxf.ai/findings/list-tagging) warning shows the item numbers to check. It does not change PDF/UA or WCAG results.
+
 The help pages for [missing titles](https://pave.nxf.ai/findings/document-title) and [titles hidden in the viewer](https://pave.nxf.ai/findings/title-display) now link to each other. Set the title first, then check the display setting and scan the exported PDF again.
 
 The self-hosted viewer takes about 15 MB less space unpacked. Lens ships one copy of the AI Layout runtime and still loads it only when you choose a local model.
