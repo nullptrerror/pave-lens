@@ -2,6 +2,10 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+The self-hosted viewer takes about 15 MB less space unpacked. Lens ships one copy of the AI Layout runtime and still loads it only when you choose a local model.
+
 ## 0.3.2
 
 ### See the entire finding

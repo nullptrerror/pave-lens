@@ -6,7 +6,7 @@
  *
  * Follows Modern Web Guidance for custom in-browser ML inference:
  *  - Dynamically imports `onnxruntime-web/wasm` strictly on demand (zero default bundle cost).
- *  - Resolves compact SIMD WASM binaries from same-origin `/ort/` (cross-origin isolated).
+ *  - Uses the SIMD binary that Vite resolves from the runtime's own module URL.
  *  - Serializes inference calls via an internal promise queue to keep UI & animations at 60 fps.
  */
 
@@ -35,8 +35,8 @@ async function ensureOrt() {
   if (!ortModule) {
     ortModule = await import('onnxruntime-web/wasm');
     if (ortModule?.env?.wasm) {
-      const origin = self.location?.origin && self.location.origin !== 'null' ? self.location.origin : '';
-      ortModule.env.wasm.wasmPaths = origin ? `${origin}/ort/` : '/ort/';
+      // Leave wasmPaths unset. The embedded loader uses the local asset URL
+      // provided by Vite, including the deployment's base path.
       ortModule.env.wasm.numThreads =
         typeof SharedArrayBuffer !== 'undefined' && self.crossOriginIsolated
           ? Math.min(4, navigator.hardwareConcurrency || 4)
