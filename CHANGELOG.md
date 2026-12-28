@@ -2,9 +2,17 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.3.2
 
-- **Page Context** in the inspector now fits the selected area automatically. If you choose a zoom level, Lens keeps it until you select **Fit**.
+### See the entire finding
+
+Open a finding in **Page Context** to see the full highlighted area with room for nearby text. This helps with long lines and tables. Small selections still open at up to 4× magnification.
+
+Use **+** or **−** for detail. Lens keeps your chosen zoom as you move between findings in the same tab. Choose **Fit** to return to automatic sizing. The isolated view remembers its own zoom.
+
+Switching highlights quickly or resizing the window during a redraw no longer leaves an old preview over the new selection.
+
+This viewer release uses [PAVE Core 0.4.0](https://github.com/nullptrerror/pave-core/releases/tag/v0.4.0).
 
 ## 0.3.1
 
