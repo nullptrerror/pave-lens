@@ -4,6 +4,10 @@ Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pa
 
 ## Unreleased
 
+With [PAVE Core 0.5.0](https://github.com/nullptrerror/pave-core/releases/tag/v0.5.0), Lens shows four more warnings for a person to check: a sentence of a notice that is [marked as decoration](https://pave.nxf.ai/findings/artifact-text), a header or footer [without a label](https://pave.nxf.ai/findings/pagination-subtype), a [background tagged as a figure](https://pave.nxf.ai/findings/figure-background), and a [word tagged as a figure](https://pave.nxf.ai/findings/drawn-text). They do not change PDF/UA or WCAG results.
+
+The example on [the page about PAVE](https://pave.nxf.ai/about) checks a whole folder now. The old one did not work in PowerShell and cmd.
+
 With [PAVE Core 0.4.1](https://github.com/nullptrerror/pave-core/releases/tag/v0.4.1), Lens highlights a paragraph that may have slipped outside a numbered list. The [`list-tagging/continuation`](https://pave.nxf.ai/findings/list-tagging) warning shows the item numbers to check. It does not change PDF/UA or WCAG results.
 
 The help pages for [missing titles](https://pave.nxf.ai/findings/document-title) and [titles hidden in the viewer](https://pave.nxf.ai/findings/title-display) now link to each other. Set the title first, then check the display setting and scan the exported PDF again.

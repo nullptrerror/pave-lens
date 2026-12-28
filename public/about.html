@@ -74,7 +74,8 @@
   <p>There is a command line program, a GitHub Action, a package for JavaScript and one for Rust. All of them have the same checks.</p>
   <pre tabindex="0"><code>pip install pave-cli
 pave document.pdf --text
-pave docs/*.pdf --check pdfua --check wcag</code></pre>
+pave docs --check pdfua --check wcag</code></pre>
+  <p>The last line checks every PDF in the folder <code>docs</code>. If they are not all right yet, <a href="https://github.com/nullptrerror/pave-core/blob/main/crates/pave-cli/README.md#starting-with-files-that-are-not-right-yet">save what is wrong today</a>, and the check only fails for new problems.</p>
   <p><a href="https://github.com/nullptrerror/pave-core#get-it">All ways to install it</a>. AI assistants find what they need in the <a href="https://github.com/nullptrerror/pave-core/blob/main/docs/assistants.md">guide for assistants</a> and in <a href="/llms.txt">llms.txt</a>.</p>
 </main>
 <footer>
