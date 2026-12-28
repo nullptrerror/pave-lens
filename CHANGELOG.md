@@ -4,6 +4,8 @@ Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pa
 
 ## Unreleased
 
+The help pages for [missing titles](https://pave.nxf.ai/findings/document-title) and [titles hidden in the viewer](https://pave.nxf.ai/findings/title-display) now link to each other. Set the title first, then check the display setting and scan the exported PDF again.
+
 The self-hosted viewer takes about 15 MB less space unpacked. Lens ships one copy of the AI Layout runtime and still loads it only when you choose a local model.
 
 ## 0.3.2

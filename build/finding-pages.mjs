@@ -143,9 +143,26 @@ function clauses(references) {
   return [...lists].map(([name, list]) => `    <li><strong>${name}:</strong> ${list.join(', ')}</li>`).join('\n');
 }
 
+/** The title and the request to display it are separate PDF settings. @param {string} rule */
+function titleSteps(rule) {
+  if (rule !== 'document-title' && rule !== 'title-display') return '';
+  const step = (/** @type {string} */ id, /** @type {string} */ label) => pageOfFinding(id) === pageOfFinding(rule)
+    ? `<strong>${label}</strong>`
+    : `<a href="${pageOfFinding(id)}">${label}</a>`;
+  return `  <ol>
+    <li>${step('document-title/missing', 'Set the document title')}. Give the document a short, descriptive title in the source file’s properties.</li>
+    <li>${step('title-display/off', 'Show the title in the PDF viewer')}. A separate setting asks the viewer to show that title in the tab or window.</li>
+  </ol>
+`;
+}
+
 /** @param {Topic} topic @param {Rule} rule @param {Content['common']} common */
 function rulePage({ topic }, { rule, title, why, references, example, findings }, common) {
   const fixes = [...new Set(findings.map(({ fix }) => fix))];
+  const steps = titleSteps(rule);
+  const followUp = steps
+    ? 'Scan the exported PDF again. Check that neither <code>document-title/missing</code> nor <code>title-display/off</code> appears in the report.'
+    : 'It is best to correct the source document, such as the Word file, and to export it again. Where the text names an entry such as <code>/Alt</code>, it is one of the PDF itself, for programs that write or repair PDFs.';
   const captionsOf = (/** @type {string} */ fix) => findings.filter((finding) => finding.fix === fix).map(({ caption }) => `<strong>${html(caption)}.</strong>`);
   const more = example
     ? `To see what it looks like, <a href="${linkToExample(example)}" rel="nofollow">open an example file with this problem</a>.`
@@ -159,8 +176,8 @@ function rulePage({ topic }, { rule, title, why, references, example, findings }
   <p>${html(why)}</p>
 
   <h2>How to fix it</h2>
-${fixes.length === 1 ? `  <p>${html(findings[0].fix)}</p>` : `  <ul>\n${fixes.map((fix) => `    <li>${[...captionsOf(fix), html(fix)].join('<br>')}</li>`).join('\n')}\n  </ul>`}
-  <p>It is best to correct the source document, such as the Word file, and to export it again. Where the text names an entry such as <code>/Alt</code>, it is one of the PDF itself, for programs that write or repair PDFs.</p>
+${steps}${fixes.length === 1 ? `  <p>${html(findings[0].fix)}</p>` : `  <ul>\n${fixes.map((fix) => `    <li>${[...captionsOf(fix), html(fix)].join('<br>')}</li>`).join('\n')}\n  </ul>`}
+  <p>${followUp}</p>
   <p><strong>Do you know how to do this in Word, InDesign, LibreOffice or Acrobat?</strong> <a href="${CORE}/edit/main/docs/findings-fixes.json">Add a sentence here</a>. It needs no code, and helps the next person who looks for it.</p>
 
   <h2>Is it in your PDF?</h2>
