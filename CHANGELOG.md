@@ -2,6 +2,16 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
+## 0.3.1
+
+The viewer uses [PAVE Core 0.4.0](https://github.com/nullptrerror/pave-core/releases/tag/v0.4.0).
+
+- Contrast findings are grouped by line. The sample with problems now shows five findings, one for each problem.
+- The viewer now flags tables of contents tagged as ordinary paragraphs. Open **Why it matters, and how to fix it** to see what to review and try an example PDF.
+- Open the [link color example](https://pave.nxf.ai/?example=link-color-similar) and press `[` or `]` to move through its eight links.
+
+Catch up on [keyboard navigation, faster PDF previews and copying a finding](https://github.com/nullptrerror/pave-lens/releases/tag/v0.3.0) in Lens 0.3.0.
+
 ## 0.3.0
 
 Find the right page faster, move through a long report with the keyboard and copy a single finding for a teammate. This viewer uses [PAVE Core 0.3.1](https://github.com/nullptrerror/pave-core/releases/tag/v0.3.1).

@@ -1,139 +1,153 @@
 {
- "version": "0.3.1",
+ "version": "0.4.0",
  "common": {
-  "documents": 360,
+  "documents": 502,
   "findings": {
-   "pdfua-identifier/missing": 350,
-   "headings/none": 291,
-   "title-display/off": 284,
-   "document-title/missing": 247,
-   "font-embedding/not-embedded": 175,
-   "blank-element/whitespace": 154,
-   "page-language/missing": 113,
-   "xmp-metadata/missing": 112,
-   "tab-order/not-structure": 104,
-   "content-tagging/untagged-path": 87,
-   "text-language/undetermined": 84,
-   "link-description/missing": 68,
-   "figure-alt/missing": 62,
-   "field-name/missing": 58,
-   "content-tagging/untagged-text": 57,
-   "figure-bbox/missing": 57,
-   "bookmark-language/undetermined": 55,
-   "widget-tagging/untagged": 55,
+   "pdfua-identifier/missing": 489,
+   "title-display/off": 357,
+   "headings/none": 352,
+   "document-title/missing": 343,
+   "font-embedding/not-embedded": 250,
+   "blank-element/whitespace": 248,
+   "link-description/missing": 153,
+   "page-language/missing": 143,
+   "content-tagging/untagged-path": 141,
+   "xmp-metadata/missing": 140,
+   "tab-order/not-structure": 116,
+   "heading-text/in-paragraph": 114,
+   "figure-alt/missing": 113,
+   "figure-bbox/missing": 106,
+   "text-language/undetermined": 104,
+   "text-contrast/below-aaa": 101,
+   "list-label/in-body": 85,
+   "tagged-drawing/no-figure": 82,
+   "text-contrast/below-aa": 75,
+   "content-tagging/untagged-text": 73,
+   "table-cells/missing": 73,
+   "field-name/missing": 67,
+   "url-text/no-link": 66,
+   "header-cells/no-scope": 62,
+   "widget-tagging/untagged": 62,
+   "bookmarks/missing": 58,
+   "bookmark-language/undetermined": 57,
+   "metadata-language/undetermined": 52,
+   "link-tagging/untagged": 50,
+   "nesting-…/unusual": 49,
+   "unicode-mapping/dingbats": 49,
    "role-map-cycle/circular": 48,
-   "metadata-language/undetermined": 46,
-   "unicode-mapping/dingbats": 45,
-   "annotation-tagging/untagged": 44,
-   "tagged-flag/off": 44,
-   "text-contrast/below-aaa": 41,
-   "form-element/no-field": 40,
-   "link-tagging/untagged": 36,
-   "text-contrast/below-aa": 32,
-   "heading-text/in-paragraph": 31,
-   "tagged-drawing/no-figure": 30,
-   "table-cells/missing": 26,
-   "role-map-custom/unmapped": 25,
-   "list-label/in-body": 23,
-   "nesting-…/unusual": 23,
-   "url-text/no-link": 23,
-   "nesting-…/at-root": 22,
-   "content-placement/questionable": 18,
-   "bookmarks/missing": 17,
-   "header-cells/no-scope": 17,
-   "language-words/other": 17,
-   "layer-name/missing": 17,
-   "content-tagging/untagged-image": 16,
+   "tagged-flag/off": 46,
+   "annotation-tagging/untagged": 45,
+   "list-numbering/missing": 44,
+   "form-element/no-field": 42,
+   "table-shape/irregular-row": 41,
+   "nesting-…/not-allowed": 39,
+   "nesting-…/at-root": 35,
+   "note-label/missing": 34,
+   "paragraph-text/split": 34,
+   "list-tagging/split": 30,
+   "toc-link/missing": 29,
+   "language-words/other": 27,
+   "role-map-custom/unmapped": 27,
+   "content-placement/questionable": 26,
+   "table-cells/one-line": 24,
+   "font-subset/cidset-incomplete": 23,
+   "layer-name/missing": 23,
+   "note-reference/none": 22,
+   "heading-start/not-h1": 21,
+   "note-id/missing": 21,
+   "text-contrast/artifact": 21,
+   "running-header/tagged": 20,
+   "content-tagging/untagged-image": 19,
+   "list-tagging/paragraphs": 19,
+   "paragraph-text/several": 19,
+   "tagged-image/no-alternative": 16,
+   "artifact-text/in-body": 15,
+   "link-name/missing": 15,
    "symbolic-truetype/has-encoding": 15,
-   "table-shape/irregular-row": 15,
+   "toc-target/not-a-heading": 15,
+   "actual-text-language/undetermined": 14,
+   "alt-language/undetermined": 14,
+   "alt-quality/looks-generated": 14,
    "cid-to-gid-map/invalid": 14,
-   "list-numbering/missing": 14,
-   "alt-language/undetermined": 13,
+   "heading-text/in-list": 14,
+   "heading-text/in-text": 14,
+   "list-body/not-one": 14,
    "part-language/zero-byte": 13,
    "unicode-mapping/unmapped": 12,
-   "nesting-…/not-allowed": 11,
-   "paragraph-text/split": 11,
-   "table-cells/one-line": 11,
-   "tagged-image/no-alternative": 10,
-   "font-subset/cidset-incomplete": 9,
-   "note-id/missing": 8,
-   "note-label/missing": 8,
+   "heading-levels/skipped": 9,
+   "heading-text/paragraph": 9,
+   "toc-tagging/paragraphs": 9,
+   "field-name-quality/placeholder": 8,
+   "link-color/similar": 8,
    "pdf-version/not-1": 8,
-   "toc-link/missing": 8,
-   "heading-start/not-h1": 7,
-   "link-color/similar": 7,
-   "actual-text-language/undetermined": 6,
-   "alt-quality/looks-generated": 6,
+   "reading-order/upwards": 8,
+   "role-map-meaning/heading": 8,
+   "toc-link/multiple": 8,
+   "unicode-mapping/private-use": 7,
    "annotation-alt/missing": 6,
-   "artifact-text/in-body": 6,
+   "artifact-nesting/inside-tagged": 6,
    "file-syntax/layer-settings-missing": 6,
    "file-syntax/structure-page-missing": 6,
-   "list-tagging/paragraphs": 6,
+   "header-cells/unassociated": 6,
+   "layer-auto-state/present": 6,
+   "link-tagging/wrong-element": 6,
+   "note-in-paragraph/nested": 6,
    "parent-tree/page-key-missing": 6,
    "role-map-standard/remapped": 6,
-   "running-header/tagged": 6,
-   "field-name-quality/placeholder": 5,
-   "link-name/missing": 5,
-   "list-body/not-one": 5,
-   "note-reference/none": 5,
-   "paragraph-text/several": 5,
+   "tagged-nesting/inside-artifact": 6,
+   "title-quality/looks-generated": 6,
+   "content-placement/not-allowed": 5,
+   "field-name-language/undetermined": 5,
+   "font-widths/mismatch": 5,
    "parent-tree/absent": 5,
    "reading-order/across-columns": 5,
-   "role-map-meaning/heading": 5,
-   "text-contrast/artifact": 5,
-   "title-quality/looks-generated": 5,
+   "toc-target/wrong-heading": 5,
    "unicode-mapping/replacement": 5,
    "document-language/private": 4,
    "file-syntax/marked-content-repeated": 4,
-   "heading-text/in-list": 4,
-   "layer-auto-state/present": 4,
-   "list-tagging/split": 4,
+   "font-subset/cidset-extra": 4,
    "page-language/private": 4,
    "xfa-form/dynamic": 4,
    "content-tagging/untagged-shading": 3,
-   "field-name-language/undetermined": 3,
    "file-syntax/content-stream": 3,
+   "font-glyphs/notdef": 3,
    "form-element/several-widgets": 3,
-   "heading-levels/skipped": 3,
-   "heading-text/paragraph": 3,
+   "heading-text/split": 3,
+   "heading-text/title-level": 3,
    "language-script/other": 3,
-   "link-tagging/wrong-element": 3,
-   "note-in-paragraph/nested": 3,
-   "off-page-content/tagged": 3,
-   "toc-target/not-a-heading": 3,
+   "link-description/blank": 3,
+   "scanned-page/no-text": 3,
+   "table-tagging/paragraphs": 3,
+   "tag-suspects/present": 3,
    "annotation-tagging/wrong-element": 2,
    "file-syntax/damaged-object": 2,
-   "font-glyphs/notdef": 2,
-   "font-subset/cidset-extra": 2,
+   "file-syntax/marked-content-missing": 2,
    "heading-per-section/repeated": 2,
-   "link-description/blank": 2,
+   "list-numbering/unnumbered": 2,
+   "off-page-content/tagged": 2,
    "parent-tree/annotation-key-missing": 2,
+   "parent-tree/entry-mismatch": 2,
+   "parent-tree/mcid-missing": 2,
+   "reused-form/tagged-content": 2,
    "scanned-page/hidden-text": 2,
-   "scanned-page/no-text": 2,
    "text-alt/present": 2,
-   "toc-link/multiple": 2,
-   "unicode-mapping/private-use": 2,
+   "unicode-mapping/other-letters": 2,
+   "actual-text/blank": 1,
    "change-on-input/unexpected": 1,
-   "content-placement/not-allowed": 1,
    "document-language/malformed": 1,
    "drawn-text/no-alternative": 1,
    "embedded-file-name/missing": 1,
    "encryption-access/blocked": 1,
-   "file-syntax/marked-content-missing": 1,
    "file-syntax/structure-loop": 1,
    "file-syntax/type-entry": 1,
    "file-syntax/xmp-date": 1,
    "font-glyphs/missing": 1,
    "font-program/other-format": 1,
-   "header-cells/unassociated": 1,
    "nesting-…/not-root": 1,
    "note-id-unique/duplicate": 1,
    "page-language/malformed": 1,
    "parent-tree/entry-missing": 1,
-   "parent-tree/mcid-missing": 1,
    "part-language/private": 1,
-   "reading-order/upwards": 1,
-   "reused-form/tagged-content": 1,
    "role-map-meaning/caption": 1
   }
  },
@@ -327,7 +341,7 @@
        "fix": "Save the file as PDF 2.0, or declare PDF/UA-1 instead of PDF/UA-2."
       }
      ],
-     "example": "ua2-pdf-1-7"
+     "example": "doc-version-2"
     },
     {
      "rule": "bookmarks",
@@ -422,17 +436,6 @@
      ],
      "findings": [
       {
-       "id": "scanned-page/hidden-text",
-       "caption": "Page shows only an image; check that its hidden text says the same",
-       "statuses": [
-        "warning"
-       ],
-       "standards": [
-        "quality"
-       ],
-       "fix": "Compare the hidden text with the picture, and correct the mistakes of the text recognition."
-      },
-      {
        "id": "scanned-page/no-text",
        "caption": "Page shows only an image and has no text; check what the image shows",
        "statuses": [
@@ -442,9 +445,20 @@
         "quality"
        ],
        "fix": "Recognise the text of the scan (OCR), then correct and tag it. If the page is a picture, tag it as a Figure with an `/Alt`."
+      },
+      {
+       "id": "scanned-page/hidden-text",
+       "caption": "Page shows only an image; check that its hidden text says the same",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Compare the hidden text with the picture, and correct the mistakes of the text recognition."
       }
      ],
-     "example": "content-scan-hidden-text"
+     "example": "content-scan-figure"
     },
     {
      "rule": "off-page-content",
@@ -713,7 +727,8 @@
        ],
        "fix": "If all of the document is in this language, set `/Lang` in the document catalog, in most programs with the language of the document. If it is only a part of the text, mark that part with its language, and the program writes `/Lang` for it. Replace a text such as \"Lorem ipsum\" with a real one."
       }
-     ]
+     ],
+     "example": "doc-lang-other-words"
     },
     {
      "rule": "language-script",
@@ -1274,17 +1289,6 @@
        "fix": "Move the element to a parent that may hold it, or give it another type. For example, LI belongs into L, TR into Table or TBody, and TD into TR."
       },
       {
-       "id": "nesting-…/at-root",
-       "caption": "Element is not inside any other structure element",
-       "statuses": [
-        "warning"
-       ],
-       "standards": [
-        "pdfua"
-       ],
-       "fix": "Move the element to a parent that may hold it, or give it another type. For example, LI belongs into L, TR into Table or TBody, and TD into TR."
-      },
-      {
        "id": "nesting-…/not-allowed",
        "caption": "Element is not allowed inside its parent element",
        "statuses": [
@@ -1293,6 +1297,17 @@
        "standards": [
         "pdfua",
         "wcag"
+       ],
+       "fix": "Move the element to a parent that may hold it, or give it another type. For example, LI belongs into L, TR into Table or TBody, and TD into TR."
+      },
+      {
+       "id": "nesting-…/at-root",
+       "caption": "Element is not inside any other structure element",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "pdfua"
        ],
        "fix": "Move the element to a parent that may hold it, or give it another type. For example, LI belongs into L, TR into Table or TBody, and TD into TR."
       },
@@ -1308,7 +1323,7 @@
        "fix": "Move the element to a parent that may hold it, or give it another type. For example, LI belongs into L, TR into Table or TBody, and TD into TR."
       }
      ],
-     "example": "struct-caption-in-p"
+     "example": "content-drawings-in-text-ok"
     },
     {
      "rule": "role-map-custom",
@@ -1382,7 +1397,7 @@
        "fix": "Remove the entry from `/RoleMap`. Standard types keep their meaning."
       }
      ],
-     "example": "struct-standard-remapped"
+     "example": "struct-note-mapped"
     },
     {
      "rule": "role-map-meaning",
@@ -1420,7 +1435,8 @@
        ],
        "fix": "Map the type to `/Caption` in `/RoleMap`, and put it next to or into the Figure or the Table that it belongs to."
       }
-     ]
+     ],
+     "example": "type-names-hidden"
     },
     {
      "rule": "role-map-namespace",
@@ -1464,7 +1480,8 @@
        ],
        "fix": "Look at the order of the thread and of the tags, and correct the one that a person would not follow."
       }
-     ]
+     ],
+     "example": "threads-other-order"
     },
     {
      "rule": "reading-order",
@@ -1477,18 +1494,6 @@
      ],
      "findings": [
       {
-       "id": "reading-order/across-columns",
-       "caption": "Lines go on after a gap like the one between two columns or in a table; a person has to check the reading order",
-       "statuses": [
-        "warning"
-       ],
-       "standards": [
-        "pdfua",
-        "wcag"
-       ],
-       "fix": "If the page has columns there, tag the whole first column before the second one. If it is a table, tag it as one, with TR, TH and TD."
-      },
-      {
        "id": "reading-order/upwards",
        "caption": "The tags of a page mostly lead from the bottom to the top; a person has to check the reading order",
        "statuses": [
@@ -1499,6 +1504,18 @@
         "wcag"
        ],
        "fix": "Look at the order of the tags, and put them into the order in which a person would read the page."
+      },
+      {
+       "id": "reading-order/across-columns",
+       "caption": "Lines go on after a gap like the one between two columns or in a table; a person has to check the reading order",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "pdfua",
+        "wcag"
+       ],
+       "fix": "If the page has columns there, tag the whole first column before the second one. If it is a table, tag it as one, with TR, TH and TD."
       },
       {
        "id": "reading-order/in-paragraph",
@@ -1592,8 +1609,8 @@
        "fix": "Save the file again with a program that writes the whole `/ParentTree`. Pages with tagged content need `/StructParents`, tagged annotations need `/StructParent`, and the tree leads from these numbers to the structure elements."
       },
       {
-       "id": "parent-tree/entry-missing",
-       "caption": "Parent tree has no entry for this /StructParents key",
+       "id": "parent-tree/entry-mismatch",
+       "caption": "Parent tree points to a different structure element than the one that owns this content",
        "statuses": [
         "failed"
        ],
@@ -1614,8 +1631,8 @@
        "fix": "Save the file again with a program that writes the whole `/ParentTree`. Pages with tagged content need `/StructParents`, tagged annotations need `/StructParent`, and the tree leads from these numbers to the structure elements."
       },
       {
-       "id": "parent-tree/entry-invalid",
-       "caption": "Parent tree entry is not a structure element",
+       "id": "parent-tree/entry-missing",
+       "caption": "Parent tree has no entry for this /StructParents key",
        "statuses": [
         "failed"
        ],
@@ -1625,8 +1642,8 @@
        "fix": "Save the file again with a program that writes the whole `/ParentTree`. Pages with tagged content need `/StructParents`, tagged annotations need `/StructParent`, and the tree leads from these numbers to the structure elements."
       },
       {
-       "id": "parent-tree/entry-mismatch",
-       "caption": "Parent tree points to a different structure element than the one that owns this content",
+       "id": "parent-tree/entry-invalid",
+       "caption": "Parent tree entry is not a structure element",
        "statuses": [
         "failed"
        ],
@@ -1743,7 +1760,7 @@
        "fix": "Use the heading styles of your program for titles and sections, then export the file with tags. If the report has `heading-text` findings, they show the lines that look like headings."
       }
      ],
-     "example": "headings-none"
+     "example": "heading-text-headers-beside"
     },
     {
      "rule": "heading-text",
@@ -1776,6 +1793,17 @@
         "quality"
        ],
        "fix": "Tag the item as a heading, H1 to H6, without L, LI and LBody. Its number belongs to the text. In the source document, use a heading style with numbers instead of a numbered list."
+      },
+      {
+       "id": "heading-text/in-text",
+       "caption": "Heading is in one element with other text",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Put the heading into an element of its own, H1 to H6, before the P with the text. In the source document, use a heading style, and end the heading with Enter and not with a line break (Shift+Enter)."
       },
       {
        "id": "heading-text/paragraph",
@@ -1811,7 +1839,7 @@
        "fix": "Keep H1 for the title, and move each other heading one level down: H1 to H2, H2 to H3. In a document for PDF/UA-2, you can also tag the title as Title and leave the headings as they are."
       }
      ],
-     "example": "heading-text-in-paragraph"
+     "example": "heading-text-bold-in-paragraph"
     },
     {
      "rule": "heading-start",
@@ -1952,7 +1980,7 @@
       },
       {
        "id": "paragraph-text/several",
-       "caption": "Paragraph element holds more than one paragraph",
+       "caption": "One element holds more than one paragraph",
        "statuses": [
         "warning"
        ],
@@ -2009,6 +2037,28 @@
       }
      ],
      "example": "struct-p-with-alt"
+    },
+    {
+     "rule": "actual-text",
+     "title": "Words that are replaced by a blank",
+     "why": "The page shows the words, but the file says that a blank should be read instead of them. A screen reader says nothing, and people do not notice that something is missing.",
+     "references": [
+      "WCAG 2.2, 1.3.1 (A)"
+     ],
+     "findings": [
+      {
+       "id": "actual-text/blank",
+       "caption": "The replacement text (/ActualText) of words is blank, so nobody hears them",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Remove the `/ActualText`, or write what the words say. If they are only a decoration, tag them as an artifact."
+      }
+     ],
+     "example": "actual-text-blank"
     }
    ]
   },
@@ -2026,17 +2076,6 @@
      ],
      "findings": [
       {
-       "id": "list-tagging/paragraphs",
-       "caption": "Paragraphs look like a list but are not tagged as one",
-       "statuses": [
-        "warning"
-       ],
-       "standards": [
-        "quality"
-       ],
-       "fix": "Use the list function of your program, so that the items become L, LI, Lbl and LBody."
-      },
-      {
        "id": "list-tagging/split",
        "caption": "List goes on in a separate list element",
        "statuses": [
@@ -2046,9 +2085,20 @@
         "quality"
        ],
        "fix": "Put all items into one L."
+      },
+      {
+       "id": "list-tagging/paragraphs",
+       "caption": "Paragraphs look like a list but are not tagged as one",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Use the list function of your program, so that the items become L, LI, Lbl and LBody."
       }
      ],
-     "example": "list-tagging-bullets"
+     "example": "list-tagging-split"
     },
     {
      "rule": "list-body",
@@ -2121,6 +2171,17 @@
        "fix": "Set the attribute `/ListNumbering` of the L to the kind of its labels, such as `Decimal`, `UpperRoman` or `Disc`."
       },
       {
+       "id": "list-numbering/unnumbered",
+       "caption": "Numbered list does not state that it is numbered",
+       "statuses": [
+        "failed"
+       ],
+       "standards": [
+        "pdfua"
+       ],
+       "fix": "Set the attribute `/ListNumbering` of the L to the kind of its labels, such as `Decimal`, `UpperRoman` or `Disc`."
+      },
+      {
        "id": "list-numbering/not-stated",
        "caption": "List has labels, but does not state their kind (ListNumbering)",
        "statuses": [
@@ -2147,17 +2208,6 @@
        "caption": "Numbered list states another style than its labels have",
        "statuses": [
         "warning"
-       ],
-       "standards": [
-        "pdfua"
-       ],
-       "fix": "Set the attribute `/ListNumbering` of the L to the kind of its labels, such as `Decimal`, `UpperRoman` or `Disc`."
-      },
-      {
-       "id": "list-numbering/unnumbered",
-       "caption": "Numbered list does not state that it is numbered",
-       "statuses": [
-        "failed"
        ],
        "standards": [
         "pdfua"
@@ -2305,6 +2355,30 @@
       }
      ],
      "example": "struct-table-irregular"
+    },
+    {
+     "rule": "table-tagging",
+     "title": "Table without its tags",
+     "why": "With the tags, a screen reader says the row and the column of each number, and people can go up and down in the table. Without them, they hear only one number after the other.",
+     "references": [
+      "ISO 14289-1:2014, 7.5",
+      "Matterhorn 01-006",
+      "WCAG 2.2, 1.3.1 (A)"
+     ],
+     "findings": [
+      {
+       "id": "table-tagging/paragraphs",
+       "caption": "Table is not tagged as one",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Make the table with the table function of your program, not with tabs or blanks. In the PDF, tag it as Table with TR, TH and TD."
+      }
+     ],
+     "example": "table-tagging-beside"
     }
    ]
   },
@@ -2423,7 +2497,8 @@
        ],
        "fix": "Mark them as an artifact, if they only decorate the page. If they show something, put them into a Figure with an `/Alt`."
       }
-     ]
+     ],
+     "example": "content-drawn-text-ok"
     },
     {
      "rule": "tagged-image",
@@ -2571,7 +2646,8 @@
        ],
        "fix": "Let readers start it. Remove the action for opening the page, or set the condition of `/Activation` to `XA`."
       }
-     ]
+     ],
+     "example": "actions-on-focus"
     },
     {
      "rule": "media-clip-alt",
@@ -3226,7 +3302,7 @@
        "fix": "Leave only the field in the Form element, and tag the text beside it, such as its label, as P or Span."
       }
      ],
-     "example": "ua2-fields"
+     "example": "tree-form-children"
     },
     {
      "rule": "field-name",
@@ -3661,6 +3737,30 @@
      "example": "ua2-types"
     },
     {
+     "rule": "toc-tagging",
+     "title": "Table of contents without its tags",
+     "why": "With them, a screen reader says that a table of contents starts, and people can skip it or go through it entry by entry. Without them, they hear a row of short paragraphs that end with numbers.",
+     "references": [
+      "ISO 14289-1:2014, 7.1",
+      "Matterhorn 01-006",
+      "WCAG 2.2, 1.3.1 (A)"
+     ],
+     "findings": [
+      {
+       "id": "toc-tagging/paragraphs",
+       "caption": "Table of contents is not tagged as one",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Let your program make the table of contents, or tag it as TOC with a TOCI for each entry."
+      }
+     ],
+     "example": "toc-tagging-paragraphs"
+    },
+    {
      "rule": "toc-target",
      "title": "Entry of the contents that leads to the wrong place",
      "why": "People trust the entry. If it opens another chapter, those who do not see the page may notice it only after a while.",
@@ -3680,17 +3780,6 @@
        "fix": "Let the entry lead to the heading with the same text, and tag this as H1 to H6. Updating the table of contents in the source document usually does this."
       },
       {
-       "id": "toc-target/invalid",
-       "caption": "Link of this table of contents entry has no valid target",
-       "statuses": [
-        "warning"
-       ],
-       "standards": [
-        "quality"
-       ],
-       "fix": "Let the entry lead to the heading with the same text, and tag this as H1 to H6. Updating the table of contents in the source document usually does this."
-      },
-      {
        "id": "toc-target/wrong-heading",
        "caption": "Table of contents entry does not lead to the matching heading",
        "statuses": [
@@ -3700,9 +3789,20 @@
         "quality"
        ],
        "fix": "Let the entry lead to the heading with the same text, and tag this as H1 to H6. Updating the table of contents in the source document usually does this."
+      },
+      {
+       "id": "toc-target/invalid",
+       "caption": "Link of this table of contents entry has no valid target",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Let the entry lead to the heading with the same text, and tag this as H1 to H6. Updating the table of contents in the source document usually does this."
       }
      ],
-     "example": "tags-toci-targets"
+     "example": "right-contents-of-captions"
     }
    ]
   },
@@ -3943,7 +4043,8 @@
        ],
        "fix": "Embed the font again. The one in the file is damaged, too large, of an unknown kind, or not of the format that its `/Subtype` says."
       }
-     ]
+     ],
+     "example": "font-program-other-format"
     },
     {
      "rule": "unicode-mapping",
@@ -3983,6 +4084,17 @@
        "fix": "Export the file again with a `/ToUnicode` map for the font, or write the right text into `/ActualText`."
       },
       {
+       "id": "unicode-mapping/private-use",
+       "caption": "Text has a symbol without a standard meaning (private use area); if it says something, it needs a text",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "wcag"
+       ],
+       "fix": "Export the file again with a `/ToUnicode` map for the font, or write the right text into `/ActualText`."
+      },
+      {
        "id": "unicode-mapping/replacement",
        "caption": "Text maps to U+FFFD, which stands for an unknown character, so it cannot be read aloud or searched",
        "statuses": [
@@ -3994,10 +4106,10 @@
        "fix": "Export the file again with a `/ToUnicode` map for the font, or write the right text into `/ActualText`."
       },
       {
-       "id": "unicode-mapping/private-use",
-       "caption": "Text has a symbol without a standard meaning (private use area); if it says something, it needs a text",
+       "id": "unicode-mapping/other-letters",
+       "caption": "Text has letters with the Unicode values of other ones, so it is read aloud and searched wrongly",
        "statuses": [
-        "warning"
+        "failed"
        ],
        "standards": [
         "wcag"
@@ -4026,20 +4138,9 @@
         "wcag"
        ],
        "fix": "Copy the text from the PDF and paste it into a text editor. If other characters appear than on the page, export the file again, or write the right text into `/ActualText`. If the text is right, nothing has to be done."
-      },
-      {
-       "id": "unicode-mapping/other-letters",
-       "caption": "Text has letters with the Unicode values of other ones, so it is read aloud and searched wrongly",
-       "statuses": [
-        "failed"
-       ],
-       "standards": [
-        "wcag"
-       ],
-       "fix": "Export the file again with a `/ToUnicode` map for the font, or write the right text into `/ActualText`."
       }
      ],
-     "example": "text-type3-unmappable"
+     "example": "font-in-appearance"
     },
     {
      "rule": "private-use",
@@ -4406,7 +4507,7 @@
        "fix": "Write the name of the attached file into `/F` and `/UF` of its file specification."
       }
      ],
-     "example": "doc-embedded-file-no-uf-in-form"
+     "example": "annot-file-no-uf"
     },
     {
      "rule": "embedded-file-description",
@@ -4757,7 +4858,7 @@
        "fix": "Save the file again with another program, or correct the program that writes it. The finding names the clause of ISO 32000 for this place."
       }
      ],
-     "example": "text-mcid-no-page"
+     "example": "doc-oc-configs-missing-default"
     },
     {
      "rule": "page-tree",

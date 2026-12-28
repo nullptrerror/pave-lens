@@ -68,7 +68,7 @@ export async function checkNavigation(frame, until, scan) {
   check(doc.activeElement === one('#filterInput'), 'Slash focuses search');
   search('example.org/garden');
   check(all('.issue-card').length === 1 && one('.issue-id').textContent.startsWith('link-'), 'Search includes quoted PDF text');
-  check(one('#issueCountBadge').textContent === '1 of 36', 'The count describes the filtered findings');
+  check(one('#issueCountBadge').textContent === '1 of 5', 'The count describes the filtered findings');
   search('');
 
   const first = one('.issue-card');
@@ -87,9 +87,21 @@ export async function checkNavigation(frame, until, scan) {
   check(one('#failedFilterToggle').checked && one('#filterInput').value === '' &&
     one('.issue-card') && one('.violation-bbox'), 'One action restores both search and status filters');
   search('text-contrast');
+  check(all('.occurrence-pill').length === 1, 'Contrast is grouped by line in the sample');
+
+  const pick = (file) => {
+    const files = new win.DataTransfer();
+    files.items.add(file);
+    open.files = files.files;
+    open.dispatchEvent(new win.Event('change'));
+  };
+  // The link color example has multiple locations on the same page.
+  const links = await (await fetch('/examples/link-color-similar.pdf')).arrayBuffer();
+  pick(new win.File([links], 'links.pdf', { type: 'application/pdf' }));
+  await until(() => one('#page-container-1 canvas') && one('.issue-id')?.textContent === 'link-color/similar');
   const occurrenceButtons = all('.issue-card .occurrence-pill');
-  check(occurrenceButtons.filter((pill) => pill.tabIndex === 0).length === 1,
-    'Tab leaves a long list of occurrences in one step');
+  check(occurrenceButtons.length === 8 && occurrenceButtons.filter((pill) => pill.tabIndex === 0).length === 1,
+    'Tab leaves all eight links in one step');
   occurrenceButtons[0].focus();
   key('ArrowLeft');
   check(doc.activeElement === occurrenceButtons.at(-1), 'Arrow keys reach every occurrence');
@@ -142,12 +154,6 @@ export async function checkNavigation(frame, until, scan) {
   await until(() => one('.pdf-page-container'));
   check(one('.pdf-page-container').clientWidth > 800 && fits(viewer), 'Fit width also uses a larger preview');
 
-  const pick = (file) => {
-    const files = new win.DataTransfer();
-    files.items.add(file);
-    open.files = files.files;
-    open.dispatchEvent(new win.Event('change'));
-  };
   const twoPages = await (await fetch('/examples/place-table-two-pages.pdf')).arrayBuffer();
   one('[data-bbox-scope=single]').click();
   pick(new win.File([twoPages], 'جدول.pdf', { type: 'application/pdf' }));
