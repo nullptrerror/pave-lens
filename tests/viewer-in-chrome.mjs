@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -21,6 +21,7 @@ import { checkNavigation } from './navigation-in-chrome.mjs';
 import { checkPreview } from './preview-in-chrome.mjs';
 import { checkLocations } from './locations-in-chrome.mjs';
 import { checkInspector } from './inspector-in-chrome.mjs';
+import { checkLayout } from './layout-in-chrome.mjs';
 
 const chrome = process.argv[2] ?? 'google-chrome';
 const picture = process.argv[3];
@@ -131,8 +132,9 @@ try {
   const cards = () => [...second.contentDocument?.querySelectorAll('.issue-card .issue-id') ?? []].map((id) => id.textContent);
   await until(() => cards().length);
   const example = cards();
+  const layout = await (${checkLayout})(second, until);
   second.remove();
-  await send({ clean, issue, example, links, errors, navigation });
+  await send({ clean, issue, example, links, errors, navigation, layout });
 } catch (error) {
   await send({ failure: String(error), errors });
 }
@@ -236,9 +238,14 @@ async function closeChrome() {
 }
 
 try {
-  const { clean, issue, example: found, links, errors, failure, navigation } = await results();
+  const { clean, issue, example: found, links, errors, failure, navigation, layout } = await results();
   assert.deepEqual({ errors, failure }, { errors: [], failure: undefined });
   assert.deepEqual(navigation, [], 'Report navigation failed');
+  console.log('Local layout inference:', layout);
+  const wasm = readdirSync(dist, { recursive: true }).filter((file) => file.endsWith('.wasm'));
+  const runtime = readFileSync(new URL('../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url));
+  const copies = wasm.filter((file) => readFileSync(join(dist, file)).equals(runtime));
+  assert.equal(copies.length, 1, 'Expected one ONNX runtime binary in dist, got ' + copies.join(', '));
   assert.match(clean.status, /PDF\/UA-1: passed\s+WCAG 2\.2 AA: passed\s+Quality: passed\s+1 page in /);
   assert.match(clean.coverage, /^Rules looked at \d+ of 55 criteria/);
   assert.equal(clean.findings.length, 0);
