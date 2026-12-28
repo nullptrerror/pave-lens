@@ -3,6 +3,7 @@
 
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import { PagePreview, renderForAnalysis } from './page-preview.js';
 import {
   buildAiExportPayload,
   createWorkerClient,
@@ -40,6 +41,7 @@ import {
 import { exampleOf, pageOfFinding } from './finding-links.js';
 import {
   buildCsvReport,
+  buildFindingSummary,
   buildStandaloneHtmlReport,
   parseContrastContext,
   summarizePageHealth,
@@ -73,21 +75,25 @@ let rawJsonDirty = false;
 const engineWorker = createWorkerClient(
   () => new Worker(new URL('./wasm/pave-worker.js', import.meta.url), { type: 'module' }),
 );
-/** @type {Uint8Array | null} */
-let currentPdfBytes = null;
 /** @type {import('pdfjs-dist').PDFDocumentProxy | null} */
 let currentPdfDoc = null;
 /** @type {ScanReport | null} */
 let currentReport = null;
 let zoomScale = 1.25;
-/** @type {Map<number, any>} */
-const pageViewports = new Map();
+/** @type {'auto' | 'fit' | 'manual'} */
+let zoomMode = 'auto';
+let firstPageWidth = 0;
+/** @type {Set<Issue>} In the same order as the cards in the sidebar. */
+const visibleIssues = new Set();
+/** @type {PagePreview | null} */
+let preview = null;
 /** @type {'all' | 'issue' | 'single'} */
 let bboxScope = 'all';
-/** @type {{ issue: Issue, occIdx: number | null } | null} */
+/** @type {{ issue: Issue, occIdx: number | null, occ?: Occurrence } | null} */
 let selection = null;
-const statusFilter = { failed: true, warning: true };
-let issueFilterText = '';
+const searchInput = /** @type {HTMLInputElement} */ (document.getElementById('filterInput'));
+const failedToggle = /** @type {HTMLInputElement} */ (document.getElementById('failedFilterToggle'));
+const warningToggle = /** @type {HTMLInputElement} */ (document.getElementById('warningFilterToggle'));
 
 // Opt-in AI Layout Assist state (worker instantiated strictly on demand)
 /** @type {Worker | null} */
@@ -155,102 +161,143 @@ async function initializeApp() {
     wasmReady = true;
     setAppLogoState('idle');
     if (statusEl) {
-      statusEl.innerHTML = '<span class="badge badge-idle">Engine Ready</span>';
+      statusEl.innerHTML = '<span class="badge badge-idle">Ready</span>';
     }
   } catch (err) {
     console.error('Failed to initialize @nxf/pave-core WebAssembly module:', err);
     setAppLogoState('error');
     if (statusEl) {
-      statusEl.innerHTML = '<span class="badge badge-failed">Engine Init Error</span>';
+      statusEl.innerHTML = '<span class="badge badge-failed">The checker could not start. Reload this page to try again.</span>';
     }
   }
 }
 
-/**
- * Loads raw PDF bytes, runs the PAVE WebAssembly scan in a dedicated Web Worker
- * (keeping the UI and animated brand logo responsive at 60 FPS), and renders pages via PDF.js.
- * @param {Uint8Array} bytes
- * @param {string} fileName
- */
-async function loadAndScanPdf(bytes, fileName) {
-  if (!wasmReady) {
-    setStatusMessage('Engine is still initializing…', 'badge-idle');
-    return;
-  }
+/** Keep one set of file controls, including the native file input, across both views. */
+function showWorkspace(hasReport) {
+  const start = document.getElementById('emptyHeroCard');
+  const actions = document.getElementById('fileActions');
+  if (hasReport) document.querySelector('.top-bar').append(actions);
+  else start.querySelector('.hero-standards').before(actions);
+  start.hidden = hasReport;
+  document.getElementById('openAiTabBtn').setAttribute('aria-expanded', 'false');
+  document.getElementById('report').hidden = !hasReport;
+  document.getElementById('preview').hidden = !hasReport;
+  document.getElementById('viewPdf').hidden = !hasReport;
+  document.querySelectorAll('.json-actions button').forEach((button) => {
+    if (button instanceof HTMLButtonElement) button.disabled = !hasReport;
+  });
+}
 
-  const scanSeq = ++activeScanSeq;
-  selection = null;
+function resetDocument() {
+  const previous = currentPdfDoc;
+  currentPdfDoc = null;
   currentReport = null;
+  selection = null;
+  visibleIssues.clear();
+  preview?.dispose();
+  preview = null;
+  zoomMode = 'auto';
+  firstPageWidth = 0;
   rawJsonDirty = true;
-  currentPdfBytes = bytes.slice();
+  hideTooltip();
+  inspectDialog?.close();
+  resetFilters();
+  setBoxScope('all');
+  activateSidebarTab('violationsTab');
+  for (const id of ['issueCountBadge', 'failedFilterCount', 'warningFilterCount']) {
+    document.getElementById(id).textContent = '0';
+  }
+  for (const id of ['issueList', 'filterSummary', 'pageHealthStrip']) {
+    document.getElementById(id).replaceChildren();
+  }
+  document.getElementById('rawJsonViewer').textContent = 'Open a PDF to see the report.';
+  document.getElementById('complianceScorecard').hidden = true;
+  document.getElementById('pageHealthStrip').hidden = true;
+  updateSelectionInfo();
   aiPageDetections.clear();
   aiSelectedDet = null;
+  if (aiModelInfo) setAiStatusHtml(`Model ready · ${escapeHtml(aiModelInfo.fileName)}`);
   renderAiDetectionList();
   updateAiControlsState();
-  const stripEl = document.getElementById('pageHealthStrip');
-  if (stripEl) {
-    stripEl.hidden = true;
-    stripEl.innerHTML = '';
-  }
-  hideTooltip();
-  setAppLogoState('scanning');
-  setStatusMessage(`Scanning ${fileName}…`, 'badge-idle');
+  showWorkspace(false);
+  return previous?.destroy();
+}
 
-  const scanStart = performance.now();
-  const elapsedTimer = setInterval(() => {
-    if (scanSeq !== activeScanSeq) return;
-    const elapsedSec = ((performance.now() - scanStart) / 1000).toFixed(1);
-    setStatusMessage(`Scanning ${fileName}… ${elapsedSec}s`, 'badge-idle');
-  }, 150);
-
+/**
+ * Claim the request before reading the file. An older read, scan or preview must
+ * never replace a newer document, including when the newer one fails to open.
+ * @param {string} fileName
+ * @param {() => Promise<ArrayBuffer>} read
+ */
+async function loadAndScanPdf(fileName, read) {
+  const scanSeq = ++activeScanSeq;
+  let bytes;
+  let elapsedTimer;
   try {
+    const cleanup = resetDocument();
+    setStatusMessage(`Opening ${fileName}…`, 'badge-idle');
+    const [buffer] = await Promise.all([read(), cleanup, engineReady]);
+    if (scanSeq !== activeScanSeq || !wasmReady) return;
+    bytes = new Uint8Array(buffer);
+    setAppLogoState('scanning');
+    setStatusMessage(`Checking ${fileName}…`, 'badge-idle');
+    const scanStart = performance.now();
+    elapsedTimer = setInterval(() => {
+      if (scanSeq !== activeScanSeq) return;
+      const seconds = Math.floor((performance.now() - scanStart) / 1000);
+      setStatusMessage(`Checking ${fileName}… ${seconds}s`, 'badge-idle');
+    }, 1000);
     const workerCopy = bytes.slice();
     const res = await engineWorker.call(
       { type: 'scan', buffer: workerCopy.buffer, fileName },
       [workerCopy.buffer],
     );
-    clearInterval(elapsedTimer);
     if (scanSeq !== activeScanSeq) return;
 
     currentReport = res.report;
-    const scanDuration = (performance.now() - scanStart).toFixed(1);
-    updateStatusBadge(currentReport, scanDuration);
+    showWorkspace(true);
+    updateStatusBadge(currentReport, (performance.now() - scanStart).toFixed(1));
     renderPageHealthStrip(currentReport);
     renderIssueList(currentReport);
-    const rawTab = document.getElementById('rawJsonTab');
-    if (rawTab && !rawTab.hidden) {
-      renderRawJson(currentReport);
-    }
-    updateSelectionInfo();
+    activateSidebarTab('violationsTab');
+    document.getElementById('tab-violations').focus();
   } catch (err) {
-    clearInterval(elapsedTimer);
     if (scanSeq !== activeScanSeq) return;
-    console.error('PAVE scan error:', err);
     setAppLogoState('error');
-    setStatusMessage(`Scan failed: ${err instanceof Error ? err.message : String(err)}`, 'badge-failed');
+    setStatusMessage(`Scan failed for ${fileName}. ${err instanceof Error ? err.message : String(err)} Choose another PDF or try again.`, 'badge-failed');
+    document.getElementById('pdfFileInput').focus();
     return;
+  } finally {
+    clearInterval(elapsedTimer);
   }
 
   try {
-    if (currentPdfDoc) {
-      await currentPdfDoc.destroy();
-    }
-    const pdfDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    const pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
     if (scanSeq !== activeScanSeq) {
       await pdfDoc.destroy();
       return;
     }
     currentPdfDoc = pdfDoc;
-    await renderAllPages();
-    if (scanSeq !== activeScanSeq) return;
-    updateAiControlsState();
     showReportState(currentReport);
-  } catch (err) {
+    const first = await pdfDoc.getPage(1);
     if (scanSeq !== activeScanSeq) return;
-    console.error('PDF.js render error:', err);
-    setAppLogoState('error');
-    setStatusMessage(`PDF render error: ${err instanceof Error ? err.message : String(err)}`, 'badge-failed');
+    const size = first.getViewport({ scale: 1 });
+    firstPageWidth = size.width;
+    preview = new PagePreview(pdfDoc, viewer, document.getElementById('pdfCanvasWrapper'),
+      size, renderPageBoundingBoxes, showPreviewError);
+    applyZoom();
+    const requested = document.querySelector('#pageHealthStrip [aria-current]')?.getAttribute('data-page-target');
+    if (Number(requested)) preview.goTo(Number(requested), selectedBox());
+    updateAiControlsState();
+  } catch (err) {
+    if (scanSeq === activeScanSeq) showPreviewError(err);
   }
+}
+
+/** @param {unknown} err */
+function showPreviewError(err) {
+  setAppLogoState('error');
+  setStatusMessage(`The report is ready, but the PDF preview failed. ${err instanceof Error ? err.message : String(err)}`, 'badge-failed');
 }
 
 /**
@@ -268,17 +315,12 @@ function showReportState(report) {
  * @param {string} path
  * @param {string} fileName
  */
-async function loadSamplePdf(path, fileName) {
-  try {
-    setStatusMessage(`Loading ${fileName}…`, 'badge-idle');
+function loadSamplePdf(path, fileName) {
+  return loadAndScanPdf(fileName, async () => {
     const resp = await fetch(path);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const bytes = new Uint8Array(await resp.arrayBuffer());
-    await loadAndScanPdf(bytes, fileName);
-  } catch (err) {
-    console.error('Sample load error:', err);
-    setStatusMessage(`Could not load sample: ${err instanceof Error ? err.message : String(err)}`, 'badge-failed');
-  }
+    if (!resp.ok) throw new Error(`Could not load the sample (HTTP ${resp.status}).`);
+    return resp.arrayBuffer();
+  });
 }
 
 /**
@@ -307,14 +349,10 @@ function updateStatusBadge(report, durationMs) {
   const statusEl = document.getElementById('statusSummary');
   if (statusEl) {
     statusEl.innerHTML = `
+      <bdi class="document-name" title="${escapeHtml(report.document.fileName)}">${escapeHtml(report.document.fileName)}</bdi>
       ${profilesHtml}
       <span class="status-meta">${report.document.pages} page${report.document.pages === 1 ? '' : 's'} in ${escapeHtml(durationMs)}ms</span>
     `;
-  }
-
-  const badgeEl = document.getElementById('issueCountBadge');
-  if (badgeEl) {
-    badgeEl.textContent = String(report.issues.length);
   }
 
   updateComplianceScorecard(report, durationMs);
@@ -425,7 +463,7 @@ function renderPageHealthStrip(report) {
     docBtn.setAttribute('aria-label', `Document-level findings: ${countsText(summary.document)}`);
     docBtn.innerHTML = `<i class="page-chip-dot" aria-hidden="true"></i>Doc <span class="page-chip-count">${summary.document.total}</span>`;
     docBtn.addEventListener('click', () => {
-      const docIssue = currentReport?.issues?.find(
+      const docIssue = [...visibleIssues].find(
         (iss) =>
           (iss.documentOccurrences ?? 0) > 0 || (iss.occurrences ?? []).some((o) => !o.pageNumber),
       );
@@ -448,13 +486,12 @@ function renderPageHealthStrip(report) {
     btn.title = desc;
     btn.innerHTML = `<i class="page-chip-dot" aria-hidden="true"></i>P.${entry.page}${entry.total > 0 ? ` <span class="page-chip-count">${entry.total}</span>` : ''}`;
     btn.addEventListener('click', () => {
-      document
-        .getElementById(`page-container-${entry.page}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       setActivePageChip(String(entry.page));
+      preview?.goTo(entry.page);
     });
     strip.appendChild(btn);
   }
+  setTabStop(strip, strip.querySelector('button'));
 }
 
 /**
@@ -493,54 +530,30 @@ function standardsChipsHtml(issue) {
     .join('');
 }
 
-async function renderAllPages() {
-  const container = document.getElementById('pdfCanvasWrapper');
-  if (!container || !currentPdfDoc) return;
-  container.innerHTML = '';
-  pageViewports.clear();
+// Respect manual zoom. On opening, shrink pages to fit but do not enlarge
+// small pages beyond 125% unless the reader explicitly chooses Fit width.
+function fittedZoom() {
+  const style = getComputedStyle(viewer);
+  const width = viewer.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return Math.min(zoomMode === 'auto' ? 1.25 : 4, width / firstPageWidth);
+}
 
-  for (let pageNum = 1; pageNum <= currentPdfDoc.numPages; pageNum++) {
-    const page = await currentPdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: zoomScale });
-    pageViewports.set(pageNum, viewport);
+const viewer = document.getElementById('viewerContainer');
+new ResizeObserver(() => {
+  if (!preview) return;
+  if (zoomMode !== 'manual' && fittedZoom() !== zoomScale) applyZoom();
+  else preview.refresh();
+}).observe(viewer);
 
-    const pageContainer = document.createElement('div');
-    pageContainer.className = 'pdf-page-container';
-    pageContainer.id = `page-container-${pageNum}`;
-    pageContainer.style.width = `${viewport.width}px`;
-    pageContainer.style.height = `${viewport.height}px`;
-
-    const canvas = document.createElement('canvas');
-    canvas.className = 'pdf-page-canvas';
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      await page.render({ canvasContext: ctx, viewport }).promise;
-    }
-
-    const svgOverlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svgOverlay.setAttribute('class', 'pdf-page-overlay');
-    svgOverlay.setAttribute('viewBox', `0 0 ${viewport.width} ${viewport.height}`);
-    svgOverlay.id = `overlay-page-${pageNum}`;
-
-    renderPageBoundingBoxes(svgOverlay, pageNum, viewport);
-
-    pageContainer.appendChild(canvas);
-    pageContainer.appendChild(svgOverlay);
-    container.appendChild(pageContainer);
-  }
+function applyZoom() {
+  if (!preview) return;
+  if (zoomMode !== 'manual') zoomScale = fittedZoom();
+  document.getElementById('zoomLevel').textContent = `${Math.round(zoomScale * 100)}%`;
+  preview.setScale(zoomScale);
 }
 
 function updateAllPageBoundingBoxes() {
-  if (!currentPdfDoc) return;
-  for (let pageNum = 1; pageNum <= currentPdfDoc.numPages; pageNum++) {
-    const svg = document.getElementById(`overlay-page-${pageNum}`);
-    const viewport = pageViewports.get(pageNum);
-    if (svg && viewport) {
-      renderPageBoundingBoxes(svg, pageNum, viewport);
-    }
-  }
+  preview?.redrawOverlays();
 }
 
 /**
@@ -553,7 +566,7 @@ function renderPageBoundingBoxes(svg, pageNum, viewport) {
   if (!currentReport?.issues) return;
 
   currentReport.issues.forEach((issue, issueIdx) => {
-    if (!issue.occurrences || !issueVisible(issue, statusFilter, issueFilterText)) return;
+    if (!issue.occurrences || !visibleIssues.has(issue)) return;
     issue.occurrences.forEach((occ, occIdx) => {
       const place = occurrenceBoxes(occ).find((box) => box.pageNumber === pageNum);
       if (!place || !isBoxInScope(bboxScope, selection, issue, occIdx)) return;
@@ -582,7 +595,7 @@ function renderPageBoundingBoxes(svg, pageNum, viewport) {
       rect.addEventListener('mouseleave', hideTooltip);
       rect.addEventListener('click', (e) => {
         e.stopPropagation();
-        selectOccurrence(issue, occIdx, { inspect: true });
+        selectOccurrence(issue, occIdx, { inspect: true, place });
       });
       svg.appendChild(rect);
     });
@@ -591,28 +604,51 @@ function renderPageBoundingBoxes(svg, pageNum, viewport) {
   renderAiPageOverlay(svg, pageNum, viewport);
 }
 
+function selectedBox() {
+  return selection?.occ ? '.highlighted' : '.in-selection';
+}
+
 /**
  * @param {Issue} issue
  * @param {number | null} occIdx
- * @param {{ inspect?: boolean, scroll?: boolean }} [options]
+ * @param {{ inspect?: boolean, scroll?: boolean, place?: {pageNumber: number, bounds: Bounds} }} [options]
  */
-function selectOccurrence(issue, occIdx, { inspect = false, scroll = true } = {}) {
+function selectOccurrence(issue, occIdx, { inspect = false, scroll = true, place } = {}) {
+  if (occIdx == null && issue.occurrences?.length === 1) occIdx = 0;
   if (occIdx == null && bboxScope === 'single') {
     const first = issue.occurrences?.findIndex((o) => Boolean(o.pageNumber)) ?? -1;
     occIdx = first >= 0 ? first : null;
   }
-  selection = { issue, occIdx };
+  let occ = occIdx == null ? undefined : issue.occurrences?.[occIdx];
+  // A table can continue on another page. Its snippet only shows the first page.
+  if (occ && place && place.pageNumber !== occ.pageNumber) {
+    occ = { ...occ, ...place, snippet: undefined };
+  }
+  selection = { issue, occIdx, occ };
   updateAllPageBoundingBoxes();
   updateSelectionInfo();
   markSelectedCard();
-  const occ =
-    occIdx != null ? issue.occurrences?.[occIdx] : issue.occurrences?.find((o) => Boolean(o.pageNumber));
-  if (scroll && occ?.pageNumber) {
-    setActivePageChip(String(occ.pageNumber));
-    const issueIdx = currentReport?.issues?.indexOf(issue) ?? -1;
-    const box = occIdx != null && issueIdx >= 0 ? document.getElementById(`box-${issueIdx}-${occIdx}`) : null;
-    const target = box || document.getElementById(`page-container-${occ.pageNumber}`);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const card = document.querySelector('.issue-card.selected');
+  const active = card?.querySelector('.occurrence-pill.active') ?? card;
+  if (active instanceof HTMLButtonElement && document.activeElement?.closest('.occurrences-container')) {
+    active.focus();
+  } else if (active && !card.contains(document.activeElement)) {
+    active.scrollIntoView({ block: 'nearest' });
+  }
+  const pageNumber = (occ ?? issue.occurrences?.find((o) => o.pageNumber))?.pageNumber;
+  if (scroll && pageNumber) {
+    setActivePageChip(String(pageNumber));
+    preview?.goTo(pageNumber, selectedBox());
+    const panel = document.getElementById('preview');
+    if (!inspect && getComputedStyle(panel.parentElement).flexDirection === 'column') {
+      if (!panel.contains(document.activeElement)) {
+        const action = document.querySelector('#selectionActions button:not([hidden])');
+        if (action instanceof HTMLButtonElement) action.focus({ preventScroll: true });
+      }
+      panel.scrollIntoView({ block: 'start' });
+    }
+  } else if (!pageNumber) {
+    setActivePageChip('doc');
   }
   if (inspect && occ?.bounds) {
     openInspectModal(issue, occ);
@@ -621,74 +657,78 @@ function selectOccurrence(issue, occIdx, { inspect = false, scroll = true } = {}
 
 /** @param {number} delta */
 function stepSelection(delta) {
-  if (!selection) return;
-  const occurrences = selection.issue.occurrences ?? [];
-  const next = nextOccurrenceIndex(occurrences.length, selection.occIdx, delta);
-  if (next != null) {
-    selectOccurrence(selection.issue, next);
-  }
+  const issue = selection?.issue ?? visibleIssues.values().next().value;
+  if (!issue) return;
+  const next = nextOccurrenceIndex(issue.occurrences?.length ?? 0, selection?.occIdx ?? null, delta);
+  selectOccurrence(issue, next);
 }
 
 function clearSelection() {
+  const actions = document.getElementById('selectionActions');
+  if (actions.contains(document.activeElement)) {
+    const button = document.querySelector('.issue-card.selected .issue-header');
+    const target = button instanceof HTMLElement && button.getClientRects().length ? button : viewerToolbar.querySelector('button');
+    target?.focus();
+  }
   selection = null;
+  setActivePageChip(null);
   updateAllPageBoundingBoxes();
   updateSelectionInfo();
   markSelectedCard();
 }
 
 function updateSelectionInfo() {
-  const info = document.getElementById('activeSelectionInfo');
-  if (!info) return;
+  const info = document.getElementById('selectionSummary');
+  const actions = document.getElementById('selectionActions');
+  actions.hidden = !selection;
   if (!selection) {
-    info.innerHTML =
-      bboxScope === 'all'
-        ? 'Click a finding or bounding box to select it. <span class="hint">Red = failed, amber = warning, grey = not checked.</span>'
-        : `Select a finding in the list or click a box to show ${bboxScope === 'issue' ? 'its boxes' : 'one box'}.`;
+    info.innerHTML = bboxScope === 'all'
+      ? 'Choose a finding to see it on the page. <span class="hint">Press / to search.</span>'
+      : 'Choose a finding in the report to show its boxes.';
     return;
   }
-  const { issue, occIdx } = selection;
+  const { issue, occIdx, occ } = selection;
   const occurrences = issue.occurrences ?? [];
-  const occ = occIdx != null ? occurrences[occIdx] : null;
   const position = occ
     ? `Occurrence ${occIdx + 1} of ${occurrences.length} · ${occurrencePlace(occ)}`
-    : `${issue.occurrenceCount ?? occurrences.length} findings at ${occurrences.length} locations`;
+    : `${plural(issue.occurrenceCount ?? occurrences.length, 'finding')} at ${plural(occurrences.length, 'location')}`;
 
   info.innerHTML = `
-    <span class="badge badge-pave engine-badge">PAVE</span>
     ${statusBadgeHtml(issue)}
     <strong>${escapeHtml(issue.id)}</strong>
     <span class="selection-caption">${escapeHtml(issue.caption ?? '')}</span>
-    <span class="selection-position">${escapeHtml(position)}</span>
-    <span class="selection-actions">
-      <button type="button" class="tool-btn" data-step="-1" aria-label="Previous occurrence" title="Previous occurrence">◀</button>
-      <button type="button" class="tool-btn" data-step="1" aria-label="Next occurrence" title="Next occurrence">▶</button>
-      ${occ?.bounds ? '<button type="button" class="tool-btn" data-action="inspect">Inspect</button>' : ''}
-      <button type="button" class="tool-btn" data-action="clear" aria-label="Clear selection" title="Clear selection">✕</button>
-    </span>`;
-
-  info.querySelectorAll('[data-step]').forEach((btn) =>
-    btn.addEventListener('click', () => stepSelection(Number(/** @type {HTMLElement} */ (btn).dataset.step))),
-  );
-  info.querySelector('[data-action="inspect"]')?.addEventListener('click', () => {
-    if (occ) openInspectModal(issue, occ);
+    <span class="selection-position">${escapeHtml(position)}</span>`;
+  actions.querySelectorAll('button[data-step]').forEach((button) => {
+    if (button instanceof HTMLButtonElement) button.hidden = occurrences.length < 2;
   });
-  info.querySelector('[data-action="clear"]')?.addEventListener('click', clearSelection);
+  actions.querySelector('button[data-action="inspect"]').toggleAttribute('hidden', !occ?.bounds);
 }
+
+document.querySelectorAll('#selectionActions [data-step]').forEach((button) => {
+  button.addEventListener('click', () => stepSelection(Number(button.getAttribute('data-step'))));
+});
+document.querySelector('[data-action="inspect"]').addEventListener('click', () => {
+  if (selection?.occ) openInspectModal(selection.issue, selection.occ);
+});
+document.querySelector('[data-action="clear"]').addEventListener('click', clearSelection);
+
+/** @type {WeakMap<Element, (index: number) => void>} */
+const revealLocation = new WeakMap();
 
 function markSelectedCard() {
   document.querySelectorAll('.issue-card').forEach((card) => {
-    const idx = Number(/** @type {HTMLElement} */ (card).dataset.issueIndex);
-    const issue = currentReport?.issues?.[idx];
-    const active = Boolean(selection && sameGroup(selection.issue, issue));
+    const idx = Number(card.getAttribute('data-issue-index'));
+    const active = Boolean(selection && selection.issue === currentReport?.issues?.[idx]);
+    if (!active && !card.classList.contains('selected')) return;
     card.classList.toggle('selected', active);
-    if (active) {
-      card.querySelectorAll('.occurrence-pill').forEach((pill) => {
-        const pillIdx = Number(/** @type {HTMLElement} */ (pill).dataset.occIdx);
-        pill.classList.toggle('active', pillIdx === selection?.occIdx);
-      });
-    }
+    card.querySelector('.issue-header').setAttribute('aria-pressed', String(active));
+    if (active && selection.occIdx != null) revealLocation.get(card)?.(selection.occIdx);
+    card.querySelectorAll('.occurrence-pill[data-occ-idx]').forEach((pill) => {
+      const selected = active && Number(pill.getAttribute('data-occ-idx')) === selection?.occIdx;
+      pill.classList.toggle('active', selected);
+      pill.setAttribute('aria-pressed', String(selected));
+    });
   });
-  document.querySelector('.issue-card.selected')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 /**
@@ -726,11 +766,17 @@ function hideTooltip() {
   if (tooltip) tooltip.hidden = true;
 }
 
+/** @param {Issue} issue */
+function findingCount(issue) {
+  return issue.occurrenceCount ?? issue.occurrences?.length ?? 0;
+}
+
 /** @param {ScanReport} report */
 function renderIssueList(report) {
   const container = document.getElementById('issueList');
   if (!container) return;
   container.innerHTML = '';
+  visibleIssues.clear();
 
   const counts = countFindingsByStatus(report);
   const failedEl = document.getElementById('failedFilterCount');
@@ -747,14 +793,25 @@ function renderIssueList(report) {
     return;
   }
 
+  const statusFilter = { failed: failedToggle.checked, warning: warningToggle.checked };
   const indexed = report.issues
     .map((issue, index) => ({ issue, index }))
-    .filter(({ issue }) => issueVisible(issue, statusFilter, issueFilterText))
+    .filter(({ issue }) => issueVisible(issue, statusFilter, searchInput.value))
     .sort(
       (a, b) =>
         STATUS_ORDER[statusClass(a.issue)] - STATUS_ORDER[statusClass(b.issue)] || a.index - b.index,
     );
 
+  for (const { issue } of indexed) visibleIssues.add(issue);
+  const total = report.issues.reduce((sum, issue) => sum + findingCount(issue), 0);
+  const shown = indexed.reduce((sum, { issue }) => sum + findingCount(issue), 0);
+  document.getElementById('issueCountBadge').textContent = shown === total ? String(total) : `${shown} of ${total}`;
+  document.getElementById('filterSummary').textContent = `${shown} of ${plural(total, 'finding')} shown`;
+  if (selection && !visibleIssues.has(selection.issue)) {
+    selection = null;
+    setActivePageChip(null);
+    updateSelectionInfo();
+  }
   if (!indexed.length) {
     container.innerHTML = '<div class="empty-state">No findings match the active filters.</div>';
     return;
@@ -767,10 +824,7 @@ function renderIssueList(report) {
     if (cls !== section) {
       section = cls;
       const group = indexed.filter((e) => statusClass(e.issue) === cls);
-      const findings = group.reduce(
-        (sum, e) => sum + (e.issue.occurrenceCount ?? e.issue.occurrences?.length ?? 0),
-        0,
-      );
+      const findings = group.reduce((sum, { issue }) => sum + findingCount(issue), 0);
       const heading = document.createElement('div');
       heading.className = `issue-section-heading status-${cls}`;
       heading.textContent = `${cls === 'warning' ? 'Warnings' : (STATUS_LABELS[cls] ?? 'Other')} · ${plural(group.length, 'rule')} · ${plural(findings, 'finding')}`;
@@ -781,56 +835,86 @@ function renderIssueList(report) {
     card.className = `issue-card status-${cls}`;
     card.dataset.issueIndex = String(index);
     card.innerHTML = `
-      <div class="issue-header">
+      <button type="button" class="issue-header" aria-pressed="false" aria-describedby="caption-${index}">
         <span class="issue-title">${statusBadgeHtml(issue)} <span class="issue-id">${escapeHtml(issue.id)}</span></span>
-        <span class="issue-count status-${cls}" title="Total occurrences">${issue.occurrenceCount ?? issue.occurrences?.length ?? 0}</span>
-      </div>
-      <div class="issue-caption">${escapeHtml(issue.caption ?? '')}</div>
+        <span class="issue-count status-${cls}" title="Total occurrences">${findingCount(issue)}</span>
+      </button>
+      <div id="caption-${index}" class="issue-caption">${escapeHtml(issue.caption ?? '')}</div>
       <a class="issue-help" target="_blank" rel="noopener" href="${escapeHtml(pageOfFinding(issue.id))}">Why it matters, and how to fix it</a>
       <div class="issue-standards">${standardsChipsHtml(issue)}</div>
       ${issue.references?.length ? `<div class="issue-references">${escapeHtml(issue.references.join(' · '))}</div>` : ''}`;
 
     const occurrencesDiv = document.createElement('div');
     occurrencesDiv.className = 'occurrences-container';
-    /** @param {number} limit */
-    const addPills = (limit) => {
-      occurrencesDiv.innerHTML = '';
-      (issue.occurrences ?? []).slice(0, limit).forEach((occ, idx) => {
+    occurrencesDiv.setAttribute('role', 'group');
+    occurrencesDiv.setAttribute('aria-label', `Locations for ${issue.id}. Use the left and right arrow keys.`);
+    enableArrowKeys(occurrencesDiv);
+    const locations = issue.occurrences ?? [];
+    let batchStart = -1;
+
+    /** @param {string} label @param {number} target */
+    const addPager = (label, target) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'occurrence-pill more';
+      button.tabIndex = -1;
+      button.textContent = label;
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        showBatch(target, true);
+      });
+      occurrencesDiv.appendChild(button);
+    };
+
+    // A report can contain a million locations. Navigating by shortcut or PDF
+    // box must reveal its location without materializing every preceding button.
+    /** @param {number} target */
+    const showBatch = (target, focus = false) => {
+      const start = Math.floor(target / MAX_PILLS) * MAX_PILLS;
+      if (start === batchStart) return;
+      batchStart = start;
+      const end = Math.min(start + MAX_PILLS, locations.length);
+      const restore = focus || occurrencesDiv.contains(document.activeElement);
+      occurrencesDiv.replaceChildren();
+      if (start) addPager(`Previous ${MAX_PILLS} locations`, start - 1);
+      for (let idx = start; idx < end; idx++) {
+        const occ = locations[idx];
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.className = 'occurrence-pill';
         pill.dataset.occIdx = String(idx);
+        pill.tabIndex = idx === target ? 0 : -1;
+        const selected = selection?.issue === issue && selection.occIdx === idx;
+        pill.classList.toggle('active', selected);
+        pill.setAttribute('aria-pressed', String(selected));
         const contrast = parseContrastContext(occ.context);
         const locText = occ.pageNumber ? `P.${occ.pageNumber}` : 'Doc';
         if (contrast) {
           pill.innerHTML = `${escapeHtml(locText)} <span class="contrast-pill level-${contrast.level.toLowerCase()}">${escapeHtml(contrast.ratio)}</span>`;
         } else {
           const detail = occurrenceDetail(occ);
-          pill.textContent = detail ? `${locText} · ${detail}` : locText;
+          pill.innerHTML = detail ? `${escapeHtml(locText)} · <bdi>${escapeHtml(detail)}</bdi>` : locText;
         }
         pill.title = occurrencePlace(occ);
+        pill.setAttribute('aria-label', `${pill.textContent} · ${idx + 1} of ${issue.occurrences.length}`);
         pill.addEventListener('click', (e) => {
           e.stopPropagation();
           selectOccurrence(issue, idx);
         });
         occurrencesDiv.appendChild(pill);
-      });
-      const rest = (issue.occurrences?.length ?? 0) - limit;
-      if (rest > 0) {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'occurrence-pill more';
-        more.textContent = `+${rest} more`;
-        more.addEventListener('click', (e) => {
-          e.stopPropagation();
-          addPills(Infinity);
-          markSelectedCard();
-        });
-        occurrencesDiv.appendChild(more);
+      }
+      if (end < locations.length) {
+        const count = Math.min(MAX_PILLS, locations.length - end);
+        addPager(`Next ${plural(count, 'location')}`, end);
+      }
+      if (restore) {
+        const current = occurrencesDiv.querySelector('[tabindex="0"]');
+        if (current instanceof HTMLButtonElement) current.focus();
       }
     };
-    addPills(MAX_PILLS);
-    card.appendChild(occurrencesDiv);
+    if (locations.length > MAX_PILLS) revealLocation.set(card, showBatch);
+    showBatch(selection?.issue === issue ? selection.occIdx ?? 0 : 0);
+    card.append(findingCopyControl(issue), occurrencesDiv);
     card.querySelector('.issue-help')?.addEventListener('click', (e) => e.stopPropagation());
     card.addEventListener('click', () => selectOccurrence(issue, null));
     container.appendChild(card);
@@ -875,11 +959,17 @@ function setCurrentInspectZoom(val) {
   updateInspectZoomUI();
 }
 
+/** @param {Element} button @param {boolean} pressed */
+function setPressed(button, pressed) {
+  button.classList.toggle('active', pressed);
+  button.setAttribute('aria-pressed', String(pressed));
+}
+
 function updateInspectZoomUI() {
   const current = getCurrentInspectZoom();
   document.querySelectorAll('.zoom-btn[data-zoom]').forEach((btn) => {
     const val = parseFloat(/** @type {HTMLElement} */ (btn).dataset.zoom ?? '1');
-    btn.classList.toggle('active', Math.abs(val - current) < 0.01);
+    setPressed(btn, Math.abs(val - current) < 0.01);
   });
 }
 
@@ -909,11 +999,7 @@ function openInspectModal(issue, occ) {
   const isolatedBtn = /** @type {HTMLButtonElement | null} */ (
     document.getElementById('modeIsolatedBtn')
   );
-  if (isolatedBtn) {
-    isolatedBtn.disabled = !hasSnippet;
-    isolatedBtn.classList.toggle('active', inspectViewMode === 'isolated');
-  }
-  document.getElementById('modePageBtn')?.classList.toggle('active', inspectViewMode === 'page');
+  if (isolatedBtn) isolatedBtn.disabled = !hasSnippet;
   updateInspectZoomUI();
 
   const titleEl = document.getElementById('modalTitle');
@@ -950,6 +1036,9 @@ async function renderInspectElement() {
   const { occ } = currentInspectElement;
   const b = occ.bounds;
   if (!b) return;
+  document.querySelectorAll('#inspectModal [data-mode]').forEach((button) => {
+    setPressed(button, button.getAttribute('data-mode') === inspectViewMode);
+  });
 
   const isolatedStage = document.getElementById('modalIsolatedStage');
   const canvas = /** @type {HTMLCanvasElement | null} */ (document.getElementById('inspectCanvas'));
@@ -1062,12 +1151,11 @@ async function renderInspectElement() {
 // Event wiring
 // ==========================================================================
 
-document.getElementById('pdfFileInput')?.addEventListener('change', async (e) => {
+document.getElementById('pdfFileInput')?.addEventListener('change', (e) => {
   const input = /** @type {HTMLInputElement} */ (e.target);
   const file = input.files?.[0];
-  if (!file) return;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  await loadAndScanPdf(bytes, file.name);
+  input.value = '';
+  if (file) loadAndScanPdf(file.name, () => file.arrayBuffer());
 });
 
 window.addEventListener('dragover', (e) => {
@@ -1084,13 +1172,12 @@ window.addEventListener('dragleave', (e) => {
   }
 });
 
-window.addEventListener('drop', async (e) => {
+window.addEventListener('drop', (e) => {
   e.preventDefault();
   document.getElementById('emptyHeroCard')?.classList.remove('drag-active');
   const file = e.dataTransfer?.files?.[0];
   if (file && file.name.toLowerCase().endsWith('.pdf')) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    await loadAndScanPdf(bytes, file.name);
+    loadAndScanPdf(file.name, () => file.arrayBuffer());
   } else {
     document.getElementById('heroLogo')?.setAttribute('state', wasmReady ? 'idle' : 'loading');
   }
@@ -1101,14 +1188,6 @@ document.getElementById('loadCleanSampleBtn')?.addEventListener('click', () => {
 });
 
 document.getElementById('loadIssueSampleBtn')?.addEventListener('click', () => {
-  loadSamplePdf('/samples/open-day-with-problems.pdf', 'open-day-with-problems.pdf');
-});
-
-document.getElementById('heroCleanSampleBtn')?.addEventListener('click', () => {
-  loadSamplePdf('/samples/open-day.pdf', 'open-day.pdf');
-});
-
-document.getElementById('heroIssueSampleBtn')?.addEventListener('click', () => {
   loadSamplePdf('/samples/open-day-with-problems.pdf', 'open-day-with-problems.pdf');
 });
 
@@ -1257,6 +1336,51 @@ document.getElementById('brandDownloadSvgBtn')?.addEventListener('click', () => 
 const copyTimers = new WeakMap();
 let lastCopyAnnouncement = '';
 
+/** @param {Issue} issue */
+function findingCopyControl(issue) {
+  const group = document.createElement('div');
+  group.className = 'copy-control finding-copy';
+  group.addEventListener('click', (event) => event.stopPropagation());
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'btn btn-secondary btn-small copy-action-btn copy-finding';
+  copy.textContent = 'Copy summary';
+  copy.setAttribute('aria-label', `Copy summary for ${issue.id} as JSON`);
+  copy.title = 'Copy rule details and up to 10 page numbers as JSON';
+  const feedback = document.createElement('span');
+  feedback.className = 'copy-feedback';
+  feedback.setAttribute('role', 'status');
+  group.append(copy, feedback);
+
+  copy.addEventListener('click', async () => {
+    const summary = buildFindingSummary(issue);
+    try {
+      await navigator.clipboard.writeText(summary);
+      group.querySelector('textarea')?.remove();
+      reportCopyOutcome(copy, true);
+    } catch {
+      if (!group.isConnected) return;
+      reportCopyOutcome(copy, false);
+      const manual = group.querySelector('textarea') ?? document.createElement('textarea');
+      manual.readOnly = true;
+      manual.rows = 4;
+      manual.setAttribute('aria-label', `Summary for ${issue.id}. Copy the selected text manually. Escape returns to Copy summary.`);
+      manual.onkeydown = (event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        manual.remove();
+        copy.focus();
+      };
+      manual.value = summary;
+      group.appendChild(manual);
+      manual.focus();
+      manual.select();
+    }
+  });
+  return group;
+}
+
 /**
  * @param {HTMLElement} button
  * @param {boolean} ok
@@ -1327,46 +1451,52 @@ if ('CommandEvent' in window) {
   });
 }
 
-// Roving-tabindex toolbar fallback when native focusgroup is unavailable
+// A single Tab stop per group. Arrow keys follow the visual order, including RTL.
+/** @param {Element} group @param {EventTarget} active */
+function setTabStop(group, active) {
+  group.querySelectorAll('button').forEach((button) => {
+    button.tabIndex = button === active ? 0 : -1;
+  });
+}
+
+/** @param {HTMLElement} group */
+function enableArrowKeys(group) {
+  group.addEventListener('focusin', (event) => setTabStop(group, event.target));
+  group.addEventListener('keydown', onGroupKey);
+}
+
+function onGroupKey(event) {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+  const index = buttons.indexOf(event.target);
+  if (index < 0) return;
+  const forward = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+  let next;
+  if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = buttons.length - 1;
+  else if (event.key === 'ArrowRight') next = index + forward;
+  else if (event.key === 'ArrowLeft') next = index - forward;
+  else return;
+  event.preventDefault();
+  buttons[(next + buttons.length) % buttons.length].focus();
+}
+
+const tabList = document.querySelector('.sidebar-tabs');
+tabList.addEventListener('keydown', onGroupKey);
+tabList.addEventListener('focusin', (event) => {
+  if (event.target instanceof HTMLButtonElement) activateSidebarTab(event.target.dataset.tab);
+});
+
 const viewerToolbar = document.getElementById('viewerToolbar');
+enableArrowKeys(document.getElementById('pageHealthStrip'));
 if (viewerToolbar && !('focusGroup' in HTMLElement.prototype)) {
-  /** @returns {HTMLButtonElement[]} */
-  const toolbarButtons = () =>
-    Array.from(viewerToolbar.querySelectorAll('button')).filter(
-      (b) => !b.closest('#activeSelectionInfo'),
-    );
-  const initBtns = toolbarButtons();
-  initBtns.forEach((b, i) => {
-    b.tabIndex = i === 0 ? 0 : -1;
-  });
-  viewerToolbar.addEventListener('focusin', (e) => {
-    const btns = toolbarButtons();
-    if (e.target instanceof HTMLButtonElement && btns.includes(e.target)) {
-      btns.forEach((b) => {
-        b.tabIndex = b === e.target ? 0 : -1;
-      });
-    }
-  });
-  viewerToolbar.addEventListener('keydown', (e) => {
-    const btns = toolbarButtons();
-    const idx = e.target instanceof HTMLButtonElement ? btns.indexOf(e.target) : -1;
-    if (idx < 0) return;
-    const rtl = getComputedStyle(viewerToolbar).direction === 'rtl';
-    let nextIdx = -1;
-    if (e.key === 'ArrowRight') nextIdx = (idx + (rtl ? -1 : 1) + btns.length) % btns.length;
-    else if (e.key === 'ArrowLeft') nextIdx = (idx + (rtl ? 1 : -1) + btns.length) % btns.length;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = btns.length - 1;
-    if (nextIdx >= 0) {
-      e.preventDefault();
-      btns[nextIdx].focus();
-    }
-  });
+  setTabStop(viewerToolbar, viewerToolbar.querySelector('button'));
+  enableArrowKeys(viewerToolbar);
 }
 
 // Keyboard shortcuts for rapid accessibility triage (skipped inside form inputs & open modals)
 document.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || !currentReport) return;
   if (inspectDialog?.open || brandDialog?.open) return;
   const target = e.target instanceof HTMLElement ? e.target : null;
   if (target && (target.matches('input, textarea, select') || target.isContentEditable)) return;
@@ -1374,20 +1504,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/') {
     e.preventDefault();
     activateSidebarTab('violationsTab');
-    const input = /** @type {HTMLInputElement | null} */ (document.getElementById('filterInput'));
-    input?.focus();
-    input?.select();
+    searchInput.focus();
+    searchInput.select();
   } else if (e.key === ']' || e.key === '[') {
     if (!currentReport?.issues?.length) return;
     e.preventDefault();
-    if (!selection) {
-      const firstVisible = currentReport.issues.find((iss) =>
-        issueVisible(iss, statusFilter, issueFilterText),
-      );
-      if (firstVisible) selectOccurrence(firstVisible, 0);
-    } else {
-      stepSelection(e.key === ']' ? 1 : -1);
-    }
+    stepSelection(e.key === ']' ? 1 : -1);
   } else if (e.key === 'Escape' && selection) {
     e.preventDefault();
     clearSelection();
@@ -1403,20 +1525,26 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+/** @param {'all' | 'issue' | 'single'} scope */
+function setBoxScope(scope) {
+  bboxScope = scope;
+  document.querySelectorAll('[data-bbox-scope]').forEach((button) => {
+    setPressed(button, button.getAttribute('data-bbox-scope') === scope);
+  });
+}
+
 document.querySelectorAll('[data-bbox-scope]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const scope = /** @type {'all' | 'issue' | 'single'} */ (
       /** @type {HTMLElement} */ (btn).dataset.bboxScope ?? 'all'
     );
-    bboxScope = scope;
-    document.querySelectorAll('[data-bbox-scope]').forEach((b) => {
-      const active = /** @type {HTMLElement} */ (b).dataset.bboxScope === scope;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
+    setBoxScope(scope);
     if (scope === 'single' && selection && selection.occIdx == null) {
       const first = selection.issue.occurrences?.findIndex((o) => Boolean(o.pageNumber)) ?? -1;
-      if (first >= 0) selection = { ...selection, occIdx: first };
+      if (first >= 0) {
+        selectOccurrence(selection.issue, first);
+        return;
+      }
     }
     updateAllPageBoundingBoxes();
     updateSelectionInfo();
@@ -1424,27 +1552,33 @@ document.querySelectorAll('[data-bbox-scope]').forEach((btn) => {
 });
 
 function refreshFilters() {
+  document.getElementById('clearFiltersBtn').hidden = !searchInput.value && failedToggle.checked && warningToggle.checked;
   if (currentReport) renderIssueList(currentReport);
   updateAllPageBoundingBoxes();
 }
 
-document.getElementById('filterInput')?.addEventListener('input', (e) => {
-  issueFilterText = /** @type {HTMLInputElement} */ (e.target).value;
+function resetFilters() {
+  searchInput.value = '';
+  failedToggle.checked = true;
+  warningToggle.checked = true;
   refreshFilters();
+}
+
+document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+  resetFilters();
+  searchInput.focus();
 });
 
-for (const cls of /** @type {const} */ (['failed', 'warning'])) {
-  document.getElementById(`${cls}FilterToggle`)?.addEventListener('change', (e) => {
-    statusFilter[cls] = /** @type {HTMLInputElement} */ (e.target).checked;
-    refreshFilters();
-  });
-}
+searchInput.addEventListener('input', refreshFilters);
+failedToggle.addEventListener('change', refreshFilters);
+warningToggle.addEventListener('change', refreshFilters);
 
 function activateSidebarTab(targetId) {
   document.querySelectorAll('.tab-btn').forEach((b) => {
     const active = /** @type {HTMLElement} */ (b).dataset.tab === targetId;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', String(active));
+    b.setAttribute('tabindex', active ? '0' : '-1');
   });
   document.querySelectorAll('.tab-content').forEach((panel) => {
     const active = panel.id === targetId;
@@ -1464,7 +1598,13 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 document.getElementById('openAiTabBtn')?.addEventListener('click', () => {
-  activateSidebarTab('aiLayoutTab');
+  const report = document.getElementById('report');
+  report.hidden = !report.hidden;
+  document.getElementById('openAiTabBtn').setAttribute('aria-expanded', String(!report.hidden));
+  if (!report.hidden) {
+    activateSidebarTab('aiLayoutTab');
+    document.getElementById('tab-ai-layout').focus();
+  }
 });
 
 // ==========================================================================
@@ -1513,7 +1653,7 @@ function callAiWorker(payload, transfer = []) {
 function updateAiControlsState() {
   const runBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('aiRunPagesBtn'));
   if (runBtn) {
-    runBtn.disabled = !aiModelInfo || !currentPdfDoc || !currentPdfBytes || aiRunning;
+    runBtn.disabled = !aiModelInfo || !preview || aiRunning;
     runBtn.textContent = aiRunning ? 'Analyzing…' : 'Analyze PDF Pages';
   }
   const exportBtn = /** @type {HTMLButtonElement | null} */ (
@@ -1692,10 +1832,9 @@ function renderAiDetectionList() {
       aiSelectedDet = { pageNumber, detIdx };
       renderAiDetectionList();
       updateAllPageBoundingBoxes();
-      const target =
-        document.getElementById(`ai-box-${pageNumber}-${detIdx}`) ||
-        document.getElementById(`page-container-${pageNumber}`);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setActivePageChip(String(pageNumber));
+      preview?.goTo(pageNumber, `#ai-box-${pageNumber}-${detIdx}`);
+      viewer.scrollIntoView({ block: 'nearest' });
     });
     listEl.appendChild(card);
   }
@@ -1744,14 +1883,17 @@ async function loadAiOnnxModelFile(file) {
 }
 
 async function runAiLayoutOnCurrentPdf() {
-  if (!aiModelInfo || !currentPdfDoc || !currentPdfBytes || aiRunning) return;
+  if (!aiModelInfo || !currentPdfDoc || !preview || aiRunning) return;
+  const scanSeq = activeScanSeq;
+  const pdf = currentPdfDoc;
+  const scale = zoomScale;
   aiRunning = true;
   aiPageDetections.clear();
   aiSelectedDet = null;
   updateAiControlsState();
   setAppLogoState('ai');
 
-  const totalPages = currentPdfDoc.numPages;
+  const totalPages = pdf.numPages;
   let totalInferMs = 0;
   let totalBlocks = 0;
   try {
@@ -1763,6 +1905,7 @@ async function runAiLayoutOnCurrentPdf() {
       pageIndex: undefined,
       maxPages: totalPages,
     });
+    if (scanSeq !== activeScanSeq) return;
     const allPagesLeaves = new Map(
       (leavesRes.leavesDoc?.pages ?? []).map((/** @type {any} */ p, /** @type {number} */ idx) => [
         typeof p.page === 'number' ? p.page : typeof p.pageIndex === 'number' ? p.pageIndex : idx,
@@ -1775,14 +1918,16 @@ async function runAiLayoutOnCurrentPdf() {
         `<strong>${escapeHtml(aiModelInfo.fileName)}</strong> · analyzing page ${pageNum}/${totalPages}…`,
       );
       await yieldToMain();
-      const pageEl = document.getElementById(`page-container-${pageNum}`);
-      const canvas = /** @type {HTMLCanvasElement | null} */ (pageEl?.querySelector('canvas') ?? null);
-      if (!canvas) continue;
-
+      if (scanSeq !== activeScanSeq) return;
       const pageLeaves = allPagesLeaves.get(pageNum - 1);
-      if (!pageLeaves) continue;
+      if (!pageLeaves) throw new Error(`Missing layout input for page ${pageNum}.`);
+      // Pin the input scale for the entire run, including pages outside the viewport.
+      const cached = preview.scale === scale && preview.ready.get(pageNum);
+      const canvas = cached ? cached.canvas : await renderForAnalysis(pdf, pageNum, scale);
+      if (scanSeq !== activeScanSeq) return;
 
       const { rgba, letterbox } = rasterizeCanvasToLetterbox(canvas);
+      if (!cached) canvas.width = 0;
       const tensor = buildHybridInputTensor(rgba, pageLeaves, letterbox);
       const res = await callAiWorker(
         {
@@ -1793,6 +1938,7 @@ async function runAiLayoutOnCurrentPdf() {
         },
         [tensor.buffer],
       );
+      if (scanSeq !== activeScanSeq) return;
       totalInferMs += Number(res.inferMs || 0);
       const mapped = (res.detections ?? []).map((/** @type {any} */ d) => ({
         ...d,
@@ -1801,9 +1947,8 @@ async function runAiLayoutOnCurrentPdf() {
       }));
       totalBlocks += mapped.length;
       aiPageDetections.set(pageNum, mapped);
-      const svg = document.getElementById(`overlay-page-${pageNum}`);
-      const vp = pageViewports.get(pageNum);
-      if (svg && vp) renderPageBoundingBoxes(svg, pageNum, vp);
+      const mounted = preview.ready.get(pageNum);
+      if (mounted) renderPageBoundingBoxes(mounted.svg, pageNum, mounted.viewport);
     }
 
     const avgMs = (totalInferMs / Math.max(1, totalPages)).toFixed(1);
@@ -1814,6 +1959,7 @@ async function runAiLayoutOnCurrentPdf() {
     );
     renderAiDetectionList();
   } catch (err) {
+    if (scanSeq !== activeScanSeq) return;
     console.error('AI layout inference failed:', err);
     setAiStatusHtml(
       `<span class="ai-err">Inference failed: ${escapeHtml(err instanceof Error ? err.message : String(err))}</span>`,
@@ -1821,11 +1967,7 @@ async function runAiLayoutOnCurrentPdf() {
   } finally {
     aiRunning = false;
     updateAiControlsState();
-    if (currentReport) {
-      showReportState(currentReport);
-    } else {
-      setAppLogoState('idle');
-    }
+    if (scanSeq === activeScanSeq && currentReport) showReportState(currentReport);
   }
 }
 
@@ -1934,28 +2076,17 @@ document.querySelectorAll('[data-export-format]').forEach((btn) => {
   });
 });
 
-document.getElementById('zoomInBtn')?.addEventListener('click', () => {
-  zoomScale = Math.min(4.0, zoomScale + 0.25);
-  const el = document.getElementById('zoomLevel');
-  if (el) el.textContent = `${Math.round(zoomScale * 100)}%`;
-  if (currentPdfDoc) renderAllPages();
-});
+/** @param {number} delta */
+function changeZoom(delta) {
+  if (!currentPdfDoc) return;
+  zoomMode = delta === 0 ? 'fit' : 'manual';
+  if (delta) zoomScale = Math.min(4, Math.max(0.1, zoomScale + delta));
+  applyZoom();
+}
 
-document.getElementById('zoomOutBtn')?.addEventListener('click', () => {
-  if (zoomScale > 0.5) {
-    zoomScale = Math.max(0.5, zoomScale - 0.25);
-    const el = document.getElementById('zoomLevel');
-    if (el) el.textContent = `${Math.round(zoomScale * 100)}%`;
-    if (currentPdfDoc) renderAllPages();
-  }
-});
-
-document.getElementById('zoomFitBtn')?.addEventListener('click', () => {
-  zoomScale = 1.25;
-  const el = document.getElementById('zoomLevel');
-  if (el) el.textContent = '125%';
-  if (currentPdfDoc) renderAllPages();
-});
+document.getElementById('zoomInBtn')?.addEventListener('click', () => changeZoom(0.25));
+document.getElementById('zoomOutBtn')?.addEventListener('click', () => changeZoom(-0.25));
+document.getElementById('zoomFitBtn')?.addEventListener('click', () => changeZoom(0));
 
 document.getElementById('modalCloseBtn')?.addEventListener('click', () => {
   inspectDialog?.close();
@@ -1978,24 +2109,20 @@ document.getElementById('modeIsolatedBtn')?.addEventListener('click', () => {
   const snippet = currentInspectElement?.occ.snippet;
   if (!snippet || !(snippet.svg || snippet.imageData || snippet.text)) return;
   inspectViewMode = 'isolated';
-  document.getElementById('modeIsolatedBtn')?.classList.add('active');
-  document.getElementById('modePageBtn')?.classList.remove('active');
   updateInspectZoomUI();
   renderInspectElement();
 });
 
 document.getElementById('modePageBtn')?.addEventListener('click', () => {
   inspectViewMode = 'page';
-  document.getElementById('modePageBtn')?.classList.add('active');
-  document.getElementById('modeIsolatedBtn')?.classList.remove('active');
   updateInspectZoomUI();
   renderInspectElement();
 });
 
 document.querySelectorAll('.bg-toggle-btn').forEach((btn) => {
+  setPressed(btn, btn.classList.contains('active'));
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.bg-toggle-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
+    document.querySelectorAll('.bg-toggle-btn').forEach((b) => setPressed(b, b === btn));
     const bg = /** @type {HTMLElement} */ (btn).dataset.bg ?? 'dark';
     const stage = document.getElementById('modalCanvasStage');
     if (stage) stage.className = `modal-canvas-stage bg-${bg}`;
@@ -2037,7 +2164,9 @@ document.getElementById('modalInvertColors')?.addEventListener('change', (e) => 
   document.getElementById('modalIsolatedStage')?.classList.toggle('inverted', inspectInvert);
 });
 
-initializeApp().then(() => {
+showWorkspace(false);
+const engineReady = initializeApp();
+engineReady.then(() => {
   const example = exampleOf(location.search);
-  if (wasmReady && example) loadSamplePdf(example.address, example.fileName);
+  if (wasmReady && example && !activeScanSeq) loadSamplePdf(example.address, example.fileName);
 });

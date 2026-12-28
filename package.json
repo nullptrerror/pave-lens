@@ -1,6 +1,6 @@
 {
   "name": "pave-lens",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Accessibility checker for PDFs in the browser: PDF/UA, WCAG 2.2, ADA and Section 508",
   "homepage": "https://pave.nxf.ai",

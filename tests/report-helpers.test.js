@@ -59,6 +59,32 @@ test('issueVisible filters by status toggles and search query', () => {
   assert.equal(issueVisible(issue, { failed: true, warning: true }, 'matterhorn 13-004'), true);
 });
 
+test('search finds the text and structure paths shown with a finding in different scripts', () => {
+  const issue = partialIssue({
+    id: 'figure-alt/missing',
+    caption: 'Résumé',
+    status: 'failed',
+    occurrences: [
+      { context: 'المكتبة' },
+      { context: 'Ｃａｆｅ\u0301 東京', element: { path: 'Document/Table[2]/TR' } },
+    ],
+  });
+  const filters = { failed: true, warning: true };
+  for (const text of ['re\u0301sume\u0301', ' CAFÉ ', '東京', 'المكتبة', 'table[2]']) {
+    assert.ok(issueVisible(issue, filters, text), text);
+  }
+  assert.equal(issueVisible(issue, { ...filters, failed: false }, '東京'), false);
+  assert.equal(issueVisible(issue, filters, '書店'), false);
+});
+
+test('shortening occurrence labels keeps whole characters and combining sequences', () => {
+  const lead = 'a'.repeat(46);
+  for (const letter of ['📄', 'e\u0301', '👩🏽‍💻', 'कि']) {
+    assert.equal(occurrenceDetail({ context: lead + letter + '!' }), lead + letter + '!');
+    assert.equal(occurrenceDetail({ context: lead + letter + 'ab' }), lead + letter + '…');
+  }
+});
+
 test('countFindingsByStatus aggregates occurrenceCount across issues', () => {
   const report = partialReport({
     document: { fileName: 'sample.pdf', pages: 1 },
