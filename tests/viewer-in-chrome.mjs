@@ -17,6 +17,9 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readContent } from '../build/finding-pages.mjs';
 import { linkToExample } from '../src/finding-links.js';
+import { checkNavigation } from './navigation-in-chrome.mjs';
+import { checkPreview } from './preview-in-chrome.mjs';
+import { checkLocations } from './locations-in-chrome.mjs';
 
 const chrome = process.argv[2] ?? 'google-chrome';
 const picture = process.argv[3];
@@ -66,9 +69,60 @@ try {
   await until(() => frame.contentDocument?.readyState === 'complete' && /ready/i.test(status()));
   frame.contentWindow.console.error = (...parts) => errors.push(parts.join(' '));
   frame.contentWindow.addEventListener('error', (event) => errors.push(event.message));
+  frame.contentWindow.addEventListener('unhandledrejection', (event) => errors.push(String(event.reason)));
+  const navigation = await (${checkNavigation})(frame, until, scan);
+  navigation.push(...await (${checkLocations})(frame, until));
+  navigation.push(...await (${checkPreview})(frame, until));
   const clean = await scan('loadCleanSampleBtn', (text) => !/failed/.test(text));
   const issue = await scan('loadIssueSampleBtn', (text, boxes) => /failed/.test(text) && boxes > 0);
   const links = [...frame.contentDocument.querySelectorAll('.project-links a')].map((a) => a.innerText);
+  const card = [...frame.contentDocument.querySelectorAll('.issue-card')].find(
+    (item) => item.querySelector('.issue-id').textContent === 'figure-alt/missing',
+  );
+  const copy = card.querySelector('.copy-finding');
+  if (!copy) throw new Error('Missing Copy summary button');
+  const original = frame.contentDocument.querySelector('.issue-card.selected');
+  const list = element('issueList');
+  const scrollTop = list.scrollTop;
+  let copied = '';
+  let deny = false;
+  Object.defineProperty(frame.contentWindow.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (value) => {
+      if (deny) throw new Error('Clipboard unavailable');
+      copied = value;
+    } },
+  });
+  copy.focus();
+  copy.click();
+  const feedback = card.querySelector('.copy-feedback[role="status"]');
+  await until(() => feedback?.textContent.trim() === 'Copied');
+  if (JSON.parse(copied).id !== 'figure-alt/missing' || frame.contentDocument.activeElement !== copy)
+    throw new Error('Wrong rule or focus lost');
+  deny = true;
+  copy.click();
+  const fallback = () => card.querySelector('textarea[readonly]');
+  await until(() => fallback() && feedback?.textContent.trim() === 'Copy failed');
+  const area = fallback();
+  if (area.value !== copied || area.selectionStart !== 0 || area.selectionEnd !== copied.length ||
+      frame.contentDocument.activeElement !== area) throw new Error('Summary unavailable for manual copying');
+  const key = (name, options = {}) => area.dispatchEvent(
+    new frame.contentWindow.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...options }),
+  );
+  if (!key('c', { ctrlKey: true }) || !key('c', { metaKey: true }))
+    throw new Error('The viewer intercepted the copy shortcut');
+  area.click();
+  if (key('Escape') || fallback() || frame.contentDocument.activeElement !== copy)
+    throw new Error('Escape should dismiss the fallback and return focus to Copy summary');
+  copy.click();
+  await until(() => fallback());
+  deny = false;
+  copy.click();
+  await until(() => !fallback());
+  if (frame.contentDocument.querySelector('.issue-card.selected') !== original)
+    throw new Error('Copy changed the selected issue');
+  if (${Boolean(picture)}) await until(() => !feedback.textContent);
+  list.scrollTop = scrollTop;
   const second = document.createElement('iframe');
   second.src = '/index.html${linkToExample(example ?? '').slice(1)}';
   document.body.append(second);
@@ -76,7 +130,7 @@ try {
   await until(() => cards().length);
   const example = cards();
   second.remove();
-  await send({ clean, issue, example, links, errors });
+  await send({ clean, issue, example, links, errors, navigation });
 } catch (error) {
   await send({ failure: String(error), errors });
 }
@@ -94,6 +148,11 @@ function results() {
     const timer = setTimeout(() => end(fail, new Error('Chrome sent no results')), 90_000);
     const server = createServer((request, response) => {
       const { pathname } = new URL(request.url, 'http://localhost');
+      if (pathname.startsWith('/key/') && request.method === 'POST' &&
+          request.headers.origin === 'http://127.0.0.1:' + request.socket.localPort) {
+        pressKey(pathname.slice(5)).then(() => response.end(), (error) => end(fail, error));
+        return;
+      }
       if (pathname === '/results') {
         let text = '';
         request.on('data', (part) => { text += part; });
@@ -122,14 +181,40 @@ function results() {
   });
 }
 
-/** Saves what the frame with the viewer shows. @param {string} file */
-async function takePicture(file) {
+async function pageSocket() {
   const [port] = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
   /** @type {any} */
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = pages.find((/** @type {any} */ target) => target.type === 'page');
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((done) => { socket.onopen = done; });
+  return socket;
+}
+
+// Exercise Chrome's own default actions for Tab and Enter on real controls.
+async function pressKey(code) {
+  const keys = { Tab: [9], Enter: [13], Home: [36], End: [35], BracketLeft: [219, '['], BracketRight: [221, ']'] };
+  assert.ok(Object.hasOwn(keys, code));
+  const [windowsVirtualKeyCode, key = code] = keys[code];
+  const socket = await pageSocket();
+  try {
+    for (const type of ['keyDown', 'keyUp']) {
+      const params = { type, code, key, windowsVirtualKeyCode };
+      if (code === 'Enter' && type === 'keyDown') params.text = '\r';
+      const result = await new Promise((done) => {
+        socket.onmessage = (event) => done(JSON.parse(event.data));
+        socket.send(JSON.stringify({ id: 1, method: 'Input.dispatchKeyEvent', params }));
+      });
+      assert.ifError(result.error);
+    }
+  } finally {
+    socket.close();
+  }
+}
+
+/** Saves what the frame with the viewer shows. @param {string} file */
+async function takePicture(file) {
+  const socket = await pageSocket();
   const clip = { x: 8, y: 8, width: 1400, height: 1000, scale: 1 };
   const params = { clip, captureBeyondViewport: true };
   socket.send(JSON.stringify({ id: 1, method: 'Page.captureScreenshot', params }));
@@ -149,8 +234,9 @@ async function closeChrome() {
 }
 
 try {
-  const { clean, issue, example: found, links, errors, failure } = await results();
+  const { clean, issue, example: found, links, errors, failure, navigation } = await results();
   assert.deepEqual({ errors, failure }, { errors: [], failure: undefined });
+  assert.deepEqual(navigation, [], 'Report navigation failed');
   assert.match(clean.status, /PDF\/UA-1: passed\s+WCAG 2\.2 AA: passed\s+Quality: passed\s+1 page in /);
   assert.match(clean.coverage, /^Rules looked at \d+ of 55 criteria/);
   assert.equal(clean.findings.length, 0);
@@ -165,7 +251,7 @@ try {
   assert.match(links.join('\n'), /^Viewer \d+\.\d+\.\d+$/m);
   assert.match(links.join('\n'), /^Checks \d+\.\d+\.\d+$/m);
   if (picture) await takePicture(picture);
-  console.log('The viewer shows both samples and the example as expected.');
+  console.log('Samples, report navigation, page rendering and layout inputs passed.');
 } finally {
   await closeChrome();
   // It can write to its profile for a moment longer.

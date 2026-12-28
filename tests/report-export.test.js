@@ -5,13 +5,84 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildCsvReport,
+  buildFindingSummary,
   buildStandaloneHtmlReport,
   escapeCsvCell,
   formatIssuePages,
   parseContrastContext,
   summarizePageHealth,
 } from '../src/report-export.js';
-import { partialReport } from './partial.js';
+import { partialIssue, partialReport } from './partial.js';
+
+test('a copyable summary includes only rule details and aggregated locations', () => {
+  const issue = partialIssue({
+    id: 'figure-alt/missing',
+    caption: 'Missing alternative text',
+    status: 'failed',
+    standards: ['pdfua', 'wcag'],
+    references: ['ISO 14289-1:2014, 7.3'],
+    occurrenceCount: 14,
+    pages: { 3: 1, 2: 4 },
+    occurrences: [
+      { pageNumber: 8, context: 'Document text', snippet: { text: 'Document text' } },
+      { pageNumber: 3, element: { label: 'Private name' } },
+      { context: 'Document metadata' },
+    ],
+  });
+  assert.deepEqual(JSON.parse(buildFindingSummary(issue)), {
+    id: issue.id, caption: issue.caption, status: 'failed',
+    standards: issue.standards, references: issue.references,
+    occurrenceCount: 14, documentLevel: true, pages: [2, 3, 8],
+    omittedPages: 0, guidance: 'https://pave.nxf.ai/findings/figure-alt',
+  });
+});
+
+test('a summary bounds the list of pages and keeps unchecked separate from failed', () => {
+  const issue = partialIssue({
+    id: 'page-content/not-checked', status: 'not-checked',
+    occurrences: Array.from({ length: 15 }, (_, i) => ({ pageNumber: 15 - i })),
+  });
+  const summary = JSON.parse(buildFindingSummary(issue));
+  assert.equal(summary.status, 'not-checked');
+  assert.equal(summary.documentLevel, false);
+  assert.equal(summary.occurrenceCount, 15);
+  assert.deepEqual(summary.pages, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(summary.omittedPages, 5);
+});
+
+test('document-only findings can be copied without individual occurrences', () => {
+  const summary = JSON.parse(buildFindingSummary(partialIssue({
+    id: 'title-display/off', occurrenceCount: 1, documentOccurrences: 1,
+  })));
+  assert.deepEqual(summary.pages, []);
+  assert.equal(summary.documentLevel, true);
+  assert.equal(summary.occurrenceCount, 1);
+});
+
+test('counts-only CLI findings retain totals and bounded pages without occurrence data', () => {
+  const pages = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [10000 - 2 * i, 3]));
+  const report = {
+    detail: 'counts',
+    issues: [
+      partialIssue({ id: 'title-display/off', status: 'failed',
+        occurrenceCount: 2, documentOccurrences: 2, occurrences: [] }),
+      partialIssue({ id: 'figure-alt/missing', status: 'failed', pages,
+        occurrenceCount: 15001, documentOccurrences: 1, occurrences: [] }),
+    ],
+  };
+  const [doc, mixed] = report.issues.map((issue) => JSON.parse(buildFindingSummary(issue)));
+  assert.equal(doc.occurrenceCount, 2);
+  assert.equal(doc.documentOccurrences, 2);
+  assert.equal(doc.documentLevel, true);
+  assert.deepEqual(doc.pages, []);
+  assert.equal(doc.omittedPages, 0);
+  assert.equal(mixed.occurrenceCount, 15001);
+  assert.equal(mixed.documentOccurrences, 1);
+  assert.equal(mixed.documentLevel, true);
+  assert.deepEqual(mixed.pages, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
+  assert.equal(mixed.omittedPages, 4990);
+  assert.ok(!('occurrences' in mixed));
+});
 
 const sampleReport = partialReport({
   document: { fileName: 'demo<script>.pdf', pages: 3 },

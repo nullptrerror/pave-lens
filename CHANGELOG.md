@@ -2,17 +2,27 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.3.0
 
-### What is new
+Find the right page faster, move through a long report with the keyboard and copy a single finding for a teammate. This viewer uses [PAVE Core 0.3.1](https://github.com/nullptrerror/pave-core/releases/tag/v0.3.1).
 
-- [How to check a PDF for accessibility](https://pave.nxf.ai/about): what is checked, what the laws ask for, and answers to common questions.
-- **[A page for each problem](https://pave.nxf.ai/findings)** that a PDF can have: why it matters to a reader, how to fix it, which clause asks for it, and how common it is. Each finding in the list leads to its page, and most pages open an example file in the checker.
-- A link to a form for PDFs that are judged wrongly.
+### Find and review a problem
 
-### What is better
+- Search for a rule, a reference or text quoted from the PDF. **Clear filters** restores the full list.
+- Use the arrow keys to move between tabs, locations and pages. Press `[` or `]` to step through a finding. Long lists show up to 60 locations at a time and keep the selection in view.
+- On small screens, use **View PDF** and **Back to report** to switch between a finding and the page. The page fits the screen until you change the zoom.
+- Choose **Copy summary** for JSON with the rule, count, up to ten page numbers and a guidance link. It omits the filename and individual excerpts. If the browser blocks copying, use the selected text and press Escape to return to the button.
 
-- The samples are a page that one can read, with five problems and without any.
+### Faster previews and clearer navigation
+
+- Large PDFs draw the pages in view and their neighbors first. You can still jump to any finding in the report.
+- Zoom keeps the selected page in view. Inspecting a table that spans pages shows the part you chose.
+- Opening a new PDF clears the previous report even if the new file fails to open.
+
+### Learn and report problems
+
+- Read [how to check a PDF](https://pave.nxf.ai/about) and [how to fix each finding](https://pave.nxf.ai/findings). Most guidance pages include an example you can open in the viewer.
+- Compare the two sample PDFs to see five common problems and their corrections. Use the reporting form if a result looks wrong.
 
 ## 0.2.1
 

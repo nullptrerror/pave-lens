@@ -16,9 +16,16 @@ Checks the accessibility of a PDF in your browser, against PDF/UA-1, PDF/UA-2 an
 - **Finds problems** with [`@nxf/pave-core`](https://www.npmjs.com/package/@nxf/pave-core), and names the clause of the standard behind each.
 - **Shows where they are:** a box on the page, the structure element, and a map of all pages.
 - **Says what is left to do:** the parts of the document that could not be checked, and the WCAG criteria that a person has to judge.
+- **Copy summary** on a finding gives you JSON for a task or chat. It includes the rule, status, references, count, up to ten affected page numbers, the number of other pages and a link to guidance. It leaves out the filename, excerpts and individual locations. Review the summary before sharing it. If clipboard access fails, copy the selected text manually and press Escape to return to the button.
 - **Exports** the result as HTML to print or send, as CSV for a spreadsheet, or as JSON.
-- **Works with the keyboard:** `[` and `]` go through the places of a finding, `/` filters the list, `+`, `-` and `0` zoom, and `Escape` clears the selection.
+- **Search findings** by rule, description, reference or text quoted from the PDF. **Clear filters** brings all findings back.
+- **Use the keyboard.** Tab moves between groups. Left and Right move through tabs, locations or pages. Home and End jump to the first and last items. Press Enter to choose a location.
+- **Shortcuts** include `/` to search, `[` and `]` to step through locations, `+` and `-` to zoom, `0` to fit the page width and Escape to clear the selection.
 - **Finds headings, tables and other parts** on the picture of a page, if you load one of the optional [models](https://github.com/nullptrerror/pave-core/releases/tag/models-v1). They also run in the browser.
+
+Findings with more than 60 locations show one group at a time. Use the arrow keys to reach **Next** or **Previous**, then press Enter. The `[` and `]` shortcuts move directly between locations, including across groups.
+
+The report covers the whole PDF as soon as the scan finishes. To keep zooming and scrolling fast, the preview draws only the pages in view and their immediate neighbors. Optional layout analysis still processes every page.
 
 To check many files, or files in a build, use the [command line program](https://github.com/nullptrerror/pave-core#get-it).
 
@@ -40,7 +47,7 @@ npm run dev          # http://localhost:6969
 npm run typecheck
 npm test
 npm run build
-node tests/viewer-in-chrome.mjs    # scans two samples in Chrome
+node tests/viewer-in-chrome.mjs    # checks navigation, samples and example PDFs in Chrome
 ```
 
 **A result is wrong, or you do not know how to fix a finding?** [Send the PDF](https://github.com/nullptrerror/pave-core/issues/new?template=1-pdf.yml) to pave-core, which has the checks.

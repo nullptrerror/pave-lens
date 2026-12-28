@@ -7,6 +7,7 @@
  */
 
 import { buildStandaloneLogoSvg } from './brand/pave-logo.js';
+import { pageOfFinding } from './finding-links.js';
 import {
   STANDARD_LABELS,
   STATUS_LABELS,
@@ -120,12 +121,10 @@ export function escapeCsvCell(value) {
   return str;
 }
 
-/**
- * Formats the unique sorted page list for an issue (e.g. `"1, 3, 5"` or `"Document"`).
- * @param {Issue} issue
- * @returns {string}
- */
-export function formatIssuePages(issue) {
+const PAGE_PREVIEW_LIMIT = 10;
+
+/** @param {Issue} issue */
+function issueLocations(issue) {
   /** @type {Set<number>} */
   const pageSet = new Set();
   if (issue.pages) {
@@ -139,13 +138,37 @@ export function formatIssuePages(issue) {
       pageSet.add(occ.pageNumber);
     }
   }
-  const sorted = [...pageSet].sort((a, b) => a - b);
+  const pages = [...pageSet].sort((a, b) => a - b).slice(0, PAGE_PREVIEW_LIMIT);
   const hasDoc =
     (issue.documentOccurrences ?? 0) > 0 ||
     (issue.occurrences ?? []).some((o) => !o.pageNumber);
-  if (sorted.length === 0) return hasDoc ? 'Document' : '—';
-  const pageText =
-    sorted.length > 10 ? `${sorted.slice(0, 10).join(', ')} (+${sorted.length - 10})` : sorted.join(', ');
+  return { documentLevel: hasDoc, pages, omittedPages: pageSet.size - pages.length };
+}
+
+/**
+ * A compact, plain JSON summary for pasting into a task or chat. Pick fields
+ * explicitly so occurrence text, snippets and internal element data stay local.
+ * @param {Issue} issue
+ */
+export function buildFindingSummary(issue) {
+  return JSON.stringify({
+    id: issue.id,
+    caption: issue.caption,
+    status: issue.status,
+    standards: issue.standards,
+    references: issue.references,
+    occurrenceCount: issue.occurrenceCount ?? issue.occurrences?.length ?? 0,
+    documentOccurrences: issue.documentOccurrences,
+    ...issueLocations(issue),
+    guidance: new URL(pageOfFinding(issue.id), 'https://pave.nxf.ai').href,
+  }, null, 2);
+}
+
+/** @param {Issue} issue */
+export function formatIssuePages(issue) {
+  const { pages, documentLevel: hasDoc, omittedPages } = issueLocations(issue);
+  if (pages.length === 0) return hasDoc ? 'Document' : '—';
+  const pageText = pages.join(', ') + (omittedPages ? ` (+${omittedPages})` : '');
   return hasDoc ? `Document; ${pageText}` : pageText;
 }
 

@@ -72,6 +72,8 @@ export function formatBounds(bounds) {
   return `[${bounds.left.toFixed(1)}, ${bounds.bottom.toFixed(1)}, ${bounds.right.toFixed(1)}, ${bounds.top.toFixed(1)}]`;
 }
 
+const characters = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+
 /**
  * Names in a few words what an occurrence is about, for its button in the list: its context, or
  * the last two steps of the path to its structure element. Empty for a contrast ratio, which has
@@ -82,7 +84,15 @@ export function formatBounds(bounds) {
 export function occurrenceDetail({ context, element }) {
   if (context && /^Contrast ratio /.test(context)) return '';
   const text = context || (element?.path ?? '').split('/').slice(-2).join('/');
-  return text.length > 48 ? `${text.slice(0, 47)}…` : text;
+  if (text.length <= 48) return text;
+  // Stop after the first 49 characters, even for a very long passage.
+  let count = 0;
+  let prefix = '';
+  for (const part of characters?.segment(text) ?? text) {
+    if (++count > 48) return prefix + '…';
+    if (count < 48) prefix += typeof part === 'string' ? part : part.segment;
+  }
+  return text;
 }
 
 /**
@@ -143,12 +153,11 @@ export function sameGroup(a, b) {
 export function issueVisible(issue, statusFilter, filterText) {
   const cls = statusClass(issue);
   if (statusFilter[cls] === false) return false;
-  const query = filterText.trim().toLowerCase();
+  const query = filterText.trim().normalize('NFKC').toLowerCase();
   if (!query) return true;
-  return [issue.id, issue.caption ?? '', ...(issue.references ?? [])]
-    .join(' ')
-    .toLowerCase()
-    .includes(query);
+  const matches = (text) => text?.normalize('NFKC').toLowerCase().includes(query);
+  return matches([issue.id, issue.caption, ...(issue.references ?? [])].join(' ')) ||
+    (issue.occurrences ?? []).some((occ) => matches(occ.context) || matches(occ.element?.path));
 }
 
 /**
