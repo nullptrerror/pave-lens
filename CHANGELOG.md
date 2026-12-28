@@ -2,6 +2,10 @@
 
 Changes of the viewer that matter to the people who use [pave.nxf.ai](https://pave.nxf.ai). What is checked, and how, is in the [changelog of pave-core](https://github.com/nullptrerror/pave-core/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+- **Page Context** in the inspector now fits the selected area automatically. If you choose a zoom level, Lens keeps it until you select **Fit**.
+
 ## 0.3.1
 
 The viewer uses [PAVE Core 0.4.0](https://github.com/nullptrerror/pave-core/releases/tag/v0.4.0).
