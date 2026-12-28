@@ -20,6 +20,7 @@ import { linkToExample } from '../src/finding-links.js';
 import { checkNavigation } from './navigation-in-chrome.mjs';
 import { checkPreview } from './preview-in-chrome.mjs';
 import { checkLocations } from './locations-in-chrome.mjs';
+import { checkInspector } from './inspector-in-chrome.mjs';
 
 const chrome = process.argv[2] ?? 'google-chrome';
 const picture = process.argv[3];
@@ -71,6 +72,7 @@ try {
   frame.contentWindow.addEventListener('error', (event) => errors.push(event.message));
   frame.contentWindow.addEventListener('unhandledrejection', (event) => errors.push(String(event.reason)));
   const navigation = await (${checkNavigation})(frame, until, scan);
+  navigation.push(...await (${checkInspector})(frame, until));
   navigation.push(...await (${checkLocations})(frame, until));
   navigation.push(...await (${checkPreview})(frame, until));
   const clean = await scan('loadCleanSampleBtn', (text) => !/failed/.test(text));
@@ -191,9 +193,9 @@ async function pageSocket() {
   return socket;
 }
 
-// Exercise Chrome's own default actions for Tab and Enter on real controls.
+// Exercise Chrome's default actions on real controls.
 async function pressKey(code) {
-  const keys = { Tab: [9], Enter: [13], Home: [36], End: [35], BracketLeft: [219, '['], BracketRight: [221, ']'] };
+  const keys = { Tab: [9], Enter: [13], Escape: [27], Home: [36], End: [35], BracketLeft: [219, '['], BracketRight: [221, ']'] };
   assert.ok(Object.hasOwn(keys, code));
   const [windowsVirtualKeyCode, key = code] = keys[code];
   const socket = await pageSocket();

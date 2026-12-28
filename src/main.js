@@ -4,6 +4,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { PagePreview, renderForAnalysis } from './page-preview.js';
+import { fittedInspectorZoom, nextInspectorZoom } from './inspector-zoom.js';
 import {
   buildAiExportPayload,
   createWorkerClient,
@@ -66,7 +67,6 @@ registerPaveLogoElement();
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 const MAX_PILLS = 60;
-const INSPECT_ZOOM_LEVELS = [0.25, 0.5, 1, 2, 4, 8, 16];
 
 // Application state
 let wasmReady = false;
@@ -539,11 +539,13 @@ function fittedZoom() {
 }
 
 const viewer = document.getElementById('viewerContainer');
+// Fitting can remove a scrollbar. Observe the outer size so this redraw
+// does not trigger a second resize during the same layout pass.
 new ResizeObserver(() => {
   if (!preview) return;
   if (zoomMode !== 'manual' && fittedZoom() !== zoomScale) applyZoom();
   else preview.refresh();
-}).observe(viewer);
+}).observe(viewer, { box: 'border-box' });
 
 function applyZoom() {
   if (!preview) return;
@@ -945,8 +947,11 @@ let currentInspectRenderTask = null;
 let inspectViewMode = 'isolated';
 let inspectIsolatedZoom = 1;
 let inspectPageZoom = 4;
+let fitInspectPage = true;
+let inspectRequest = 0;
 let inspectShowOverlay = true;
 let inspectInvert = false;
+const inspectFitButton = document.getElementById('modalFitBtn');
 
 function getCurrentInspectZoom() {
   return inspectViewMode === 'isolated' ? inspectIsolatedZoom : inspectPageZoom;
@@ -955,7 +960,10 @@ function getCurrentInspectZoom() {
 /** @param {number} val */
 function setCurrentInspectZoom(val) {
   if (inspectViewMode === 'isolated') inspectIsolatedZoom = val;
-  else inspectPageZoom = val;
+  else {
+    fitInspectPage = false;
+    inspectPageZoom = val;
+  }
   updateInspectZoomUI();
 }
 
@@ -967,19 +975,21 @@ function setPressed(button, pressed) {
 
 function updateInspectZoomUI() {
   const current = getCurrentInspectZoom();
+  const fitting = inspectViewMode === 'page' && fitInspectPage;
+  inspectFitButton.hidden = inspectViewMode !== 'page';
+  setPressed(inspectFitButton, fitting);
   document.querySelectorAll('.zoom-btn[data-zoom]').forEach((btn) => {
     const val = parseFloat(/** @type {HTMLElement} */ (btn).dataset.zoom ?? '1');
-    setPressed(btn, Math.abs(val - current) < 0.01);
+    setPressed(btn, !fitting && val === current);
   });
 }
 
 /** @param {number} delta */
 function stepInspectZoom(delta) {
   const current = getCurrentInspectZoom();
-  let idx = INSPECT_ZOOM_LEVELS.findIndex((v) => Math.abs(v - current) < 0.01);
-  if (idx === -1) idx = 2;
-  const next = Math.max(0, Math.min(INSPECT_ZOOM_LEVELS.length - 1, idx + delta));
-  setCurrentInspectZoom(INSPECT_ZOOM_LEVELS[next]);
+  const next = nextInspectorZoom(current, delta);
+  if (next === current) return;
+  setCurrentInspectZoom(next);
   renderInspectElement();
 }
 
@@ -1031,6 +1041,13 @@ function openInspectModal(issue, occ) {
   renderInspectElement();
 }
 
+// A newer zoom, mode change or close can arrive while getPage is still pending.
+function cancelInspectRender() {
+  currentInspectRenderTask?.cancel();
+  currentInspectRenderTask = null;
+  return ++inspectRequest;
+}
+
 async function renderInspectElement() {
   if (!currentInspectElement || !currentPdfDoc) return;
   const { occ } = currentInspectElement;
@@ -1045,14 +1062,7 @@ async function renderInspectElement() {
   const overlay = document.getElementById('modalLoadingOverlay');
   if (!canvas) return;
 
-  if (currentInspectRenderTask) {
-    try {
-      currentInspectRenderTask.cancel();
-    } catch {
-      // ignore cancellation error
-    }
-    currentInspectRenderTask = null;
-  }
+  const request = cancelInspectRender();
 
   const snippet = occ.snippet;
   if (inspectViewMode === 'isolated' && snippet && isolatedStage) {
@@ -1098,6 +1108,7 @@ async function renderInspectElement() {
   try {
     const pageNum = occ.pageNumber || 1;
     const page = await currentPdfDoc.getPage(pageNum);
+    if (request !== inspectRequest) return;
     const canvasWidth = 620;
     const canvasHeight = 420;
     canvas.width = canvasWidth;
@@ -1108,7 +1119,12 @@ async function renderInspectElement() {
 
     const cx = (b.left + b.right) / 2;
     const cy = (b.bottom + b.top) / 2;
-    const viewport = page.getViewport({ scale: inspectPageZoom || 4 });
+    if (fitInspectPage) {
+      const unit = page.getViewport({ scale: 1 });
+      const rect = unit.convertToViewportRectangle([b.left, b.bottom, b.right, b.top]);
+      inspectPageZoom = fittedInspectorZoom(rect, canvasWidth, canvasHeight);
+    }
+    const viewport = page.getViewport({ scale: inspectPageZoom });
     const [vcx, vcy] = viewport.convertToViewportPoint(cx, cy);
     const dx = canvasWidth / 2 - vcx;
     const dy = canvasHeight / 2 - vcy;
@@ -1120,7 +1136,7 @@ async function renderInspectElement() {
       background: 'rgba(0,0,0,0)',
     });
     await currentInspectRenderTask.promise;
-    currentInspectRenderTask = null;
+    if (request !== inspectRequest) return;
 
     if (inspectShowOverlay) {
       const [p1x, p1y] = viewport.convertToViewportPoint(b.left, b.top);
@@ -1143,7 +1159,10 @@ async function renderInspectElement() {
     if (err && /** @type {any} */ (err).name === 'RenderingCancelledException') return;
     console.error('Error rendering inspect element:', err);
   } finally {
-    if (overlay) overlay.hidden = true;
+    if (request === inspectRequest) {
+      currentInspectRenderTask = null;
+      if (overlay) overlay.hidden = true;
+    }
   }
 }
 
@@ -2094,14 +2113,8 @@ document.getElementById('modalCloseBtn')?.addEventListener('click', () => {
 
 inspectDialog?.addEventListener('close', () => {
   inspectDialog.returnValue = '';
-  if (currentInspectRenderTask) {
-    try {
-      currentInspectRenderTask.cancel();
-    } catch {
-      // ignore
-    }
-    currentInspectRenderTask = null;
-  }
+  if (inspectDialog.open) return;
+  cancelInspectRender();
   currentInspectElement = null;
 });
 
@@ -2137,6 +2150,12 @@ document.querySelectorAll('.zoom-btn[data-zoom]').forEach((btn) => {
       renderInspectElement();
     }
   });
+});
+
+inspectFitButton.addEventListener('click', () => {
+  fitInspectPage = true;
+  updateInspectZoomUI();
+  renderInspectElement();
 });
 
 document.getElementById('modalZoomOutBtn')?.addEventListener('click', () => stepInspectZoom(-1));

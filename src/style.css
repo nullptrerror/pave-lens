@@ -1006,6 +1006,7 @@ dialog.inspect-dialog::backdrop {
 .inspect-canvas {
   display: block;
   max-inline-size: 100%;
+  max-block-size: max(10rem, calc(55vh - 3rem));
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
   border-radius: 4px;
   image-rendering: crisp-edges;
@@ -2006,5 +2007,11 @@ progress.progress-ring[data-tone="failed"] {
   }
   .modal-canvas-stage, .modal-isolated-stage { min-height: 12rem; padding: 0.25rem; }
   .modal-close-btn { flex: none; }
+  .zoom-toggles {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+  }
+  .zoom-btn { min-block-size: 2rem; padding-inline: 0.2rem; }
   .ai-threshold-label { flex-wrap: wrap; }
 }
