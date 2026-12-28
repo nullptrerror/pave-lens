@@ -83,6 +83,35 @@ test('the page about a finding has its reason, its fix and an example, and the t
   assert.match(of().get('findings.html') ?? '', /<a href="\/findings\/a-rule">A &lt;b&gt; is &amp; wrong<\/a><\/td><td>3<\/td><td>33 %/);
 });
 
+test('title help links to the other fix by name and puts the document title first', () => {
+  const title = pageOfFinding('document-title/missing');
+  const display = pageOfFinding('title-display/off');
+  for (const [page, target, name] of [
+    [title, display, 'Show the title in the PDF viewer'],
+    [display, title, 'Set the document title'],
+  ]) {
+    const html = read(fileOf(page));
+    const steps = html.match(/<ol>([\s\S]*?)<\/ol>/)?.[1] ?? '';
+    assert.ok(steps.includes(`<a href="${target}">${name}</a>`), page);
+    assert.ok(!steps.includes(`href="${page}"`), page);
+    assert.match(steps, /Set the document title[\s\S]*Show the title in the PDF viewer/);
+    assert.match(html, /Scan the exported PDF again[\s\S]*<code>document-title\/missing<\/code>[\s\S]*<code>title-display\/off<\/code>/);
+    assert.ok(html.includes('<a class="button" href="/">Check a PDF in your browser</a>'));
+  }
+});
+
+test('title quality stays a warning and other fixes have no title checklist', () => {
+  const quality = read(fileOf(pageOfFinding('title-quality/looks-generated')));
+  assert.match(quality, /Warning: a person should look at it/);
+  assert.doesNotMatch(quality, /Fails PDF\/UA|Fails WCAG/);
+  for (const { rules } of content.topics) for (const { rule } of rules) {
+    if (rule !== 'document-title' && rule !== 'title-display') {
+      const html = read(fileOf(pageOfFinding(rule)));
+      assert.doesNotMatch(html, /<ol>\s*<li>.*Set the document title.*<\/li>\s*<li>.*Show the title in the PDF viewer/, rule);
+    }
+  }
+});
+
 test('a description ends with a sentence if one fits', () => {
   assert.equal(shortened('One `a` is 7.1 long. Two.'), 'One a is 7.1 long. Two.');
   assert.equal(shortened(`One. ${'x'.repeat(200)}.`), 'One.');
