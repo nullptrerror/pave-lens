@@ -1,6 +1,6 @@
 {
   "name": "pave-lens",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Accessibility checker for PDFs in the browser: PDF/UA, WCAG 2.2, ADA and Section 508",
   "homepage": "https://pave.nxf.ai",
@@ -20,7 +20,7 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "@nxf/pave-core": "^0.3.1",
+    "@nxf/pave-core": "^0.4.0",
     "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "4.10.38"
   },
