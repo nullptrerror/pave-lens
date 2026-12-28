@@ -1,5 +1,5 @@
 {
- "version": "0.4.0",
+ "version": "0.4.1",
  "common": {
   "documents": 502,
   "findings": {
@@ -2067,8 +2067,8 @@
    "rules": [
     {
      "rule": "list-tagging",
-     "title": "List without list tags",
-     "why": "A screen reader says “list with 5 items”, and lets people skip it. Without the tags, it is just some short paragraphs, and nobody knows how many follow.",
+     "title": "List missing or split across tags",
+     "why": "A screen reader uses list tags to announce how many items follow and to move between them. A reader jumping to the next item can miss a paragraph tagged outside the list.",
      "references": [
       "ISO 14289-1:2014, 7.6",
       "Matterhorn 16-003",
@@ -2096,6 +2096,17 @@
         "quality"
        ],
        "fix": "Use the list function of your program, so that the items become L, LI, Lbl and LBody."
+      },
+      {
+       "id": "list-tagging/continuation",
+       "caption": "Paragraph may belong to the preceding list item",
+       "statuses": [
+        "warning"
+       ],
+       "standards": [
+        "quality"
+       ],
+       "fix": "Check whether the highlighted paragraph continues the item above it. If it does, put both paragraphs in that item’s LBody and keep the items together in one L. Leave independent text outside the list."
       }
      ],
      "example": "list-tagging-split"
